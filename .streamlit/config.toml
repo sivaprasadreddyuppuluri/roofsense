@@ -1,0 +1,31 @@
+# Light, neutral RoofSense look. Secrets do NOT belong here (they're in .env).
+[theme]
+base = "light"
+primaryColor = "#111827"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f5f7"
+textColor = "#1f2937"
+borderColor = "#e5e7eb"
+font = "Inter, sans-serif"
+baseRadius = "0.75rem"
+buttonRadius = "0.75rem"
+# Inputs keep a clear outline on the tinted page background.
+showWidgetBorder = true
+
+# Inter is served by the app itself (src/roofsense/static/fonts/), not by Google
+# Fonts, so no visitor IP address is sent to Google for a font. One variable font
+# file covers every weight. Licence: static/fonts/Inter-LICENSE.txt (SIL OFL 1.1).
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fonts/InterVariable.woff2"
+weight = "100 900"
+style = "normal"
+
+[server]
+# Serves src/roofsense/static/ (the bundled font) at app/static/.
+enableStaticServing = true
+
+[browser]
+# Streamlit sends usage statistics from the visitor's browser by default
+# (data.streamlit.io). The brief rules out tracking, so it stays off.
+gatherUsageStats = false

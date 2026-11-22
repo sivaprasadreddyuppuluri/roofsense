@@ -1,0 +1,27 @@
+{
+  "suggestions": [
+    {
+      "placePrediction": {
+        "place": "places/FICTIONAL_PLACE_1",
+        "placeId": "FICTIONAL_PLACE_1",
+        "text": {"text": "Musterstraße 1, 12345 Musterstadt, Deutschland", "matches": [{"endOffset": 6}]},
+        "structuredFormat": {
+          "mainText": {"text": "Musterstraße 1", "matches": [{"endOffset": 6}]},
+          "secondaryText": {"text": "12345 Musterstadt, Deutschland"}
+        },
+        "types": ["street_address", "geocode"]
+      }
+    },
+    {
+      "placePrediction": {
+        "place": "places/FICTIONAL_PLACE_2",
+        "placeId": "FICTIONAL_PLACE_2",
+        "text": {"text": "Musterweg, 54321 Beispielhausen, Deutschland"},
+        "types": ["route", "geocode"]
+      }
+    },
+    {
+      "queryPrediction": {"text": {"text": "Muster Bäckerei"}}
+    }
+  ]
+}

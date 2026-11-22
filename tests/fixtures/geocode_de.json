@@ -1,0 +1,25 @@
+{
+  "results": [
+    {
+      "address_components": [
+        {"long_name": "1", "short_name": "1", "types": ["street_number"]},
+        {"long_name": "Musterstraße", "short_name": "Musterstraße", "types": ["route"]},
+        {"long_name": "Musterstadt", "short_name": "Musterstadt", "types": ["locality", "political"]},
+        {"long_name": "Germany", "short_name": "DE", "types": ["country", "political"]},
+        {"long_name": "12345", "short_name": "12345", "types": ["postal_code"]}
+      ],
+      "formatted_address": "Musterstraße 1, 12345 Musterstadt, Germany",
+      "geometry": {
+        "location": {"lat": 52.1, "lng": 13.2},
+        "location_type": "ROOFTOP",
+        "viewport": {
+          "northeast": {"lat": 52.1013, "lng": 13.2013},
+          "southwest": {"lat": 52.0987, "lng": 13.1987}
+        }
+      },
+      "place_id": "FICTIONAL_PLACE_ID",
+      "types": ["street_address"]
+    }
+  ],
+  "status": "OK"
+}

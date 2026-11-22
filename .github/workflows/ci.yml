@@ -1,0 +1,38 @@
+# CI: lint, test and secret scan on every pull request and on main.
+# The tests use fictional fixtures and mocked HTTP, so no API keys are needed here.
+name: CI
+
+on:
+  # Pushes to main only: work branches are checked through their pull request.
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - run: make setup
+      - run: make lint
+      - run: make test
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # gitleaks-action lists a pull request's commits through GitHub's API, which needs this.
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,48 @@
+{
+  "name": "buildings/FICTIONAL_BUILDING_ID",
+  "center": {"latitude": 52.10005, "longitude": 13.20003},
+  "imageryDate": {"year": 2022, "month": 7, "day": 19},
+  "imageryProcessedDate": {"year": 2023, "month": 5, "day": 2},
+  "postalCode": "12345",
+  "administrativeArea": "BB",
+  "regionCode": "DE",
+  "imageryQuality": "MEDIUM",
+  "boundingBox": {
+    "sw": {"latitude": 52.09995, "longitude": 13.19990},
+    "ne": {"latitude": 52.10015, "longitude": 13.20016}
+  },
+  "solarPotential": {
+    "maxArrayPanelsCount": 30,
+    "maxArrayAreaMeters2": 58.6,
+    "maxSunshineHoursPerYear": 1050.2,
+    "wholeRoofStats": {
+      "areaMeters2": 120.5,
+      "sunshineQuantiles": [400, 600, 800, 900, 950, 1000, 1020, 1030, 1040, 1045, 1050],
+      "groundAreaMeters2": 98.7
+    },
+    "roofSegmentStats": [
+      {
+        "pitchDegrees": 35.2,
+        "azimuthDegrees": 180.4,
+        "stats": {"areaMeters2": 60.1, "sunshineQuantiles": [800, 1050], "groundAreaMeters2": 49.1},
+        "center": {"latitude": 52.10003, "longitude": 13.20003},
+        "boundingBox": {
+          "sw": {"latitude": 52.09995, "longitude": 13.19990},
+          "ne": {"latitude": 52.10005, "longitude": 13.20016}
+        },
+        "planeHeightAtCenterMeters": 41.2
+      },
+      {
+        "pitchDegrees": 35.0,
+        "azimuthDegrees": 0.3,
+        "stats": {"areaMeters2": 60.4, "sunshineQuantiles": [400, 700], "groundAreaMeters2": 49.6},
+        "center": {"latitude": 52.10007, "longitude": 13.20003},
+        "boundingBox": {
+          "sw": {"latitude": 52.10005, "longitude": 13.19990},
+          "ne": {"latitude": 52.10015, "longitude": 13.20016}
+        },
+        "planeHeightAtCenterMeters": 41.1
+      }
+    ]
+  }
+}

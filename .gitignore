@@ -1,0 +1,36 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.streamlit/secrets.toml
+
+# Local API exploration output (may contain private addresses)
+explorations/
+
+# Local databases (contain homeowners' enquiries)
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Keys, caches, test output and system files
+*.pem
+*.key
+.pytest_cache/
+.ruff_cache/
+playwright-report/
+test-results/
+.DS_Store
+Thumbs.db

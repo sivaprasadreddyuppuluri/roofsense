@@ -1,0 +1,13 @@
+{
+  "name": "roofsense",
+  "purpose": "Homeowner solar onboarding for Germany that pre-fills roof data from the Google Solar API",
+  "owner": "Siva Uppuluri",
+  "mode": "solo",
+  "stack": "python-streamlit",
+  "visibility": "private",
+  "deploy": "none",
+  "url": "none",
+  "region": "none",
+  "last_maintained": "2026-11-22",
+  "last_security_scan": "never"
+}

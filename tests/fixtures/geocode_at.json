@@ -1,0 +1,21 @@
+{
+  "results": [
+    {
+      "address_components": [
+        {"long_name": "1", "short_name": "1", "types": ["street_number"]},
+        {"long_name": "Mustergasse", "short_name": "Mustergasse", "types": ["route"]},
+        {"long_name": "Wien", "short_name": "Wien", "types": ["locality", "political"]},
+        {"long_name": "Austria", "short_name": "AT", "types": ["country", "political"]},
+        {"long_name": "1010", "short_name": "1010", "types": ["postal_code"]}
+      ],
+      "formatted_address": "Mustergasse 1, 1010 Wien, Austria",
+      "geometry": {
+        "location": {"lat": 48.2, "lng": 16.37},
+        "location_type": "ROOFTOP"
+      },
+      "place_id": "FICTIONAL_PLACE_ID_AT",
+      "types": ["street_address"]
+    }
+  ],
+  "status": "OK"
+}
