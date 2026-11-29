@@ -4,7 +4,9 @@ RoofSense helps homeowners in Germany ask for a solar quote without having to me
 
 It is a working proof of concept, not a finished product. What it should and shouldn't do is described in [docs/brief.md](docs/brief.md).
 
-<!-- DEMO VIDEO: upload roofsense-demo.webm by dragging it here in GitHub's README editor. -->
+A 70-second walkthrough with captions (a public address and a fictional homeowner):
+
+https://github.com/user-attachments/assets/09144897-25e6-4373-83bc-6d19f14e8507
 
 ## What it does
 
