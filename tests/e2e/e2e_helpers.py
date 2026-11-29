@@ -20,7 +20,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from playwright.sync_api import Locator, Page, Route
+from playwright.sync_api import FloatRect, Locator, Page, Route
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 ADMIN_PASSWORD = "test-password"
@@ -143,3 +143,40 @@ def click_until(page: Page, button: Locator, shows: Locator, attempts: int = 3) 
     page.wait_for_function(STREAMLIT_IDLE)
     button.click()
     shows.wait_for()
+
+
+def press_until(
+    page: Page, target: Locator, key: str, shows: Locator, attempts: int = 3
+) -> None:
+    """Focus an element and press a key until what it should show appears.
+
+    The keyboard twin of click_until: a key press that lands while Streamlit is
+    still redrawing gets lost the same way. Only for keys that are safe to repeat
+    once they took effect (Space on a radio, Enter on a button that moves on).
+    """
+    for _ in range(attempts - 1):
+        page.wait_for_function(STREAMLIT_IDLE)
+        target.focus()
+        page.keyboard.press(key)
+        try:
+            shows.wait_for(timeout=10_000)
+            return
+        except PlaywrightTimeout:
+            continue  # the key press was lost: try again
+    page.wait_for_function(STREAMLIT_IDLE)
+    target.focus()
+    page.keyboard.press(key)
+    shows.wait_for()
+
+
+def box_of(page: Page, element: Locator) -> FloatRect:
+    """Where an element is on screen, measured once the page has settled.
+
+    A redraw replaces elements for a moment, and bounding_box() then returns
+    None. Waiting for Streamlit and for the element first avoids that.
+    """
+    page.wait_for_function(STREAMLIT_IDLE)
+    element.wait_for()
+    box = element.bounding_box()
+    assert box, f"{element} has no box"
+    return box
