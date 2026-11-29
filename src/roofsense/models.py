@@ -69,6 +69,8 @@ class RoofFace(BaseModel):
     original: RoofSegment | None = None  # None: added by the homeowner
     drawn: bool = False  # derived from an outline the homeowner drew on the map
     position: LatLng | None = None  # map position for faces not from Google
+    # One of Google's faces the homeowner says isn't theirs: shown, not counted or sent.
+    excluded: bool = False
 
     @property
     def source(self) -> FaceSource:

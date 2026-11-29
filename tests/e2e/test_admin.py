@@ -68,7 +68,7 @@ def admin(app_url: str, app_database_url: str):
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         block_outside(page, app_url)
         page.goto(app_url)
-        page.get_by_role("button", name="Account manager").click()
+        page.goto(f"{app_url}/?view=manager")
         password = page.get_by_role("textbox", name="Password")
         password.fill(ADMIN_PASSWORD)
         password.press("Enter")
@@ -122,7 +122,7 @@ def test_after_a_delete_no_other_enquiry_is_selected_by_itself(
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         block_outside(page, app_url)
         page.goto(app_url)
-        page.get_by_role("button", name="Account manager").click()
+        page.goto(f"{app_url}/?view=manager")
         password = page.get_by_role("textbox", name="Password")
         password.fill(ADMIN_PASSWORD)
         password.press("Enter")
@@ -179,3 +179,43 @@ def test_status_change_is_confirmed_inline_not_by_a_toast(admin) -> None:
     status = page.get_by_role("status").filter(has_text="Status set to Contacted")
     expect(status).to_be_visible()
     expect(page.locator('[data-testid="stToast"]')).to_have_count(0)
+
+
+def test_homeowners_see_no_link_to_the_admin_area(app_url: str) -> None:
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page()
+        block_outside(page, app_url)
+        page.goto(app_url)
+        page.get_by_role("button", name="Find my roof").wait_for()
+        expect(page.get_by_role("button", name="Account manager")).to_have_count(0)
+
+        page.goto(f"{app_url}/?view=manager")  # the admin area is still there
+        expect(page.get_by_role("textbox", name="Password")).to_be_visible()
+        page.get_by_role("button", name="Homeowner form").click()
+        expect(page.get_by_role("button", name="Find my roof")).to_be_visible()
+        browser.close()
+
+
+def test_a_name_with_a_link_in_it_shows_as_plain_text(
+    app_url: str, app_database_url: str
+) -> None:
+    name = f"Mallory [Click here](https://bad.example) {uuid4().hex[:6]}"
+    _seed(app_database_url, name)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page()
+        block_outside(page, app_url)
+        page.goto(f"{app_url}/?view=manager")
+        password = page.get_by_role("textbox", name="Password")
+        password.fill(ADMIN_PASSWORD)
+        password.press("Enter")
+        search = page.get_by_placeholder("Search name, email, street or postcode")
+        search.fill(name.split()[-1])
+        search.press("Enter")
+        page.get_by_role("heading", name="Mallory").wait_for()
+        expect(page.get_by_role("link", name="Click here")).to_have_count(0)
+        expect(page.get_by_role("heading", name="Mallory")).to_contain_text(
+            "[Click here]"
+        )
+        browser.close()

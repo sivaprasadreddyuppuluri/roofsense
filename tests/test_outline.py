@@ -24,7 +24,7 @@ from roofsense.outline import (
     roofs_under_outline,
     slope_options,
 )
-from roofsense.roofs import FaceValidationError, add_roof, edit_face
+from roofsense.roofs import FaceValidationError, add_roof, edit_face, toggle_face
 
 # A fictional, north-aligned rectangle: 0.0001° of latitude (~11.1 m) tall and
 # 0.0002° of longitude (~13.7 m at 52°N) wide - so its long side runs east-west.
@@ -357,6 +357,16 @@ def test_prefill_uses_the_selected_roof_when_it_is_nearest():
     assert prefill.degrees == 19
     assert prefill.source == PitchSource.SELECTED_ROOF
     assert prefill.roof_index is None
+
+
+def test_prefill_ignores_faces_the_homeowner_excluded():
+    # A face switched off (e.g. the neighbour's) mustn't set the pitch.
+    house = roof_near(10, (19, 50), (40, 50), building_id="b/house")
+    roofs = [toggle_face(add_roof([], house)[0], 1)]
+
+    prefill = pitch_prefill(RECTANGLE, roofs, candidate=None)
+
+    assert prefill.degrees == 19
 
 
 def test_prefill_weights_faces_by_area():

@@ -124,6 +124,22 @@ def test_missing_required_answer_is_explained(field, message):
     assert problems_for(**{field: None}) == [message]
 
 
+def test_each_problem_names_its_field_so_it_can_be_shown_next_to_it():
+    with pytest.raises(EnergyValidationError) as error:
+        make_energy_profile(
+            **answers(household_size=None, battery_interest=None, annual_kwh=10)
+        )
+
+    assert list(error.value.by_field) == [
+        "household_size",
+        "battery_interest",
+        "annual_kwh",
+    ]
+    assert error.value.by_field["household_size"] == (
+        "Please enter how many people live in your household."
+    )
+
+
 def test_all_problems_are_reported_at_once():
     problems = problems_for(household_size=None, heating=None, battery_interest=None)
 
@@ -142,11 +158,16 @@ PRICE_MESSAGE = (
 )
 
 
-@pytest.mark.parametrize("size", [0, 21])
+@pytest.mark.parametrize("size", [0, 101])
 def test_household_size_must_be_plausible(size):
     assert problems_for(household_size=size) == [
-        "Household size must be between 1 and 20 people."
+        "Household size must be between 1 and 100 people."
     ]
+
+
+@pytest.mark.parametrize("size", [21, 100])
+def test_large_households_are_fine(size):
+    make_energy_profile(**answers(household_size=size))  # no problem raised
 
 
 @pytest.mark.parametrize("kwh", [100, 60_000])

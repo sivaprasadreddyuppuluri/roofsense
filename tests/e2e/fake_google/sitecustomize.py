@@ -26,6 +26,7 @@ OUTSIDE_GERMANY = "1010 Wien"  # geocodes to Austria (AC2)
 GOOGLE_DOWN = "Störungsweg"  # the address lookup answers HTTP 503 (AC12)
 SOLAR_DOWN = "Dachstörung"  # the address is found, the roof lookup answers 503 (AC12)
 SOLAR_DOWN_LATITUDE = "50.0001"  # where SOLAR_DOWN's fake geocode result points
+ROOF_FAR_AWAY = "Gartenweg"  # the address lands ~11 m from the nearest roof
 
 
 def _fixture(name: str) -> dict:
@@ -44,6 +45,10 @@ def fake_google(request: httpx.Request) -> httpx.Response:
             return _unavailable()
         if OUTSIDE_GERMANY in address:
             return httpx.Response(200, json=_fixture("geocode_at.json"))
+        if ROOF_FAR_AWAY in address:
+            geocode = _fixture("geocode_de.json")
+            geocode["results"][0]["geometry"]["location"]["lat"] = 52.10025
+            return httpx.Response(200, json=geocode)
         if SOLAR_DOWN in address:
             geocode = _fixture("geocode_de.json")
             location = geocode["results"][0]["geometry"]["location"]

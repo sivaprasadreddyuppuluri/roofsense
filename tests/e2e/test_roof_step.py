@@ -6,7 +6,8 @@ from e2e_helpers import STREAMLIT_IDLE, block_outside
 from playwright.sync_api import Page, expect, sync_playwright
 
 NO_ROOF_HINT = "Add at least one roof to continue"
-NO_FACES_HINT = "Your roofs have no faces."
+ALL_OFF_HINT = "All your roof faces are switched off"
+MAP_FAILED = "The map couldn't be loaded"
 
 
 @pytest.fixture
@@ -20,8 +21,8 @@ def roof_step(app_url: str):
         address = page.get_by_role("combobox", name="Your address")
         address.press_sequentially("Musterstr")
         page.get_by_role("option").first.wait_for()
-        address.press("Enter")
-        page.get_by_role("button", name="Add this roof").wait_for()
+        page.get_by_role("button", name="Find my roof").click()
+        page.get_by_role("button", name="Add to your roofs").wait_for()
         page.wait_for_function(STREAMLIT_IDLE)
         yield page
         browser.close()
@@ -47,7 +48,7 @@ def test_no_contact_address_or_ground_mounted_offer(roof_step: Page) -> None:
 
 
 def test_hint_disappears_once_a_roof_is_added(roof_step: Page) -> None:
-    roof_step.get_by_role("button", name="Add this roof").click()
+    roof_step.get_by_role("button", name="Add to your roofs").click()
     roof_step.get_by_text("Your roofs (1)").wait_for()
     roof_step.wait_for_function(STREAMLIT_IDLE)
     expect(roof_step.get_by_text(NO_ROOF_HINT)).to_have_count(0)
@@ -56,22 +57,41 @@ def test_hint_disappears_once_a_roof_is_added(roof_step: Page) -> None:
     ).to_be_enabled()
 
 
-def test_hint_says_faces_are_missing_when_a_roof_has_none(roof_step: Page) -> None:
-    roof_step.get_by_role("button", name="Add this roof").click()
-    for face in ("face 2 (N 35°)", "face 1 (S 35°)"):
-        roof_step.get_by_role("button", name=f"Delete roof 1, {face}").click()
+def _flip(switch) -> None:
+    """Click a Streamlit toggle: its label, which takes the clicks for the input."""
+    switch.locator("xpath=ancestor::label[1]").click()
+
+
+def test_switching_google_faces_off_and_on(roof_step: Page) -> None:
+    roof_step.get_by_role("button", name="Add to your roofs").click()
+    roof_step.get_by_text("Your roofs (1)").wait_for()
+    north = roof_step.get_by_role("switch", name="Include roof 1, face 2 (N 35°)")
+    expect(north).to_be_checked()
+
+    _flip(north)
+    roof_step.wait_for_function(STREAMLIT_IDLE)
+    north = roof_step.get_by_role("switch", name="Include roof 1, face 2 (N 35°)")
+    expect(north).not_to_be_checked()
+    expect(roof_step.get_by_text("Total 60 m²")).to_be_visible()  # only the S face
+    expect(roof_step.get_by_text("excluded", exact=True)).to_be_visible()
+
+    _flip(north)  # and back on
+    roof_step.wait_for_function(STREAMLIT_IDLE)
+    expect(roof_step.get_by_text("Total 120 m²")).to_be_visible()
+
+
+def test_hint_when_every_face_is_switched_off(roof_step: Page) -> None:
+    roof_step.get_by_role("button", name="Add to your roofs").click()
+    roof_step.get_by_text("Your roofs (1)").wait_for()
+    roof_step.wait_for_function(STREAMLIT_IDLE)
+    for face in ("face 1 (S 35°)", "face 2 (N 35°)"):
+        _flip(roof_step.get_by_role("switch", name=f"Include roof 1, {face}"))
         roof_step.wait_for_function(STREAMLIT_IDLE)
-    expect(roof_step.get_by_text(NO_FACES_HINT)).to_be_visible()
+    expect(roof_step.get_by_text(ALL_OFF_HINT)).to_be_visible()
     expect(roof_step.get_by_text(NO_ROOF_HINT)).to_have_count(0)
     expect(
         roof_step.get_by_role("button", name="Continue to energy use")
     ).to_be_disabled()
-
-
-# The browser tests block Google's map script, so the map always fails to load
-# here: exactly the case where homeowners must still get through (AC6, AC12).
-
-MAP_FAILED = "The map couldn't be loaded"
 
 
 def test_map_failure_is_explained_with_a_way_forward(roof_step: Page) -> None:
@@ -86,7 +106,7 @@ def test_a_roof_entered_by_hand_lets_the_homeowner_continue(roof_step: Page) -> 
     roof_step.get_by_text("Your roofs (1)").wait_for()
     roof_step.get_by_role("button", name="Add a roof face").click()
     dialog = roof_step.get_by_role("dialog")
-    dialog.get_by_role("spinbutton", name="Faces towards (azimuth, °)").fill("180")
+    dialog.get_by_role("radio", name="S", exact=True).click()  # faces south
     dialog.get_by_role("spinbutton", name="Pitch (°)").fill("30")
     dialog.get_by_role("spinbutton", name="Area (m²)").fill("40")
     dialog.get_by_role("button", name="Save").click()
@@ -103,7 +123,7 @@ def test_a_roof_entered_by_hand_lets_the_homeowner_continue(roof_step: Page) -> 
 def test_confirmations_are_inline_status_messages_not_toasts(roof_step: Page) -> None:
     # Streamlit's toasts have broken ARIA markup and vanish by themselves; an
     # inline message stays readable and is announced as a status.
-    roof_step.get_by_role("button", name="Add this roof").click()
+    roof_step.get_by_role("button", name="Add to your roofs").click()
     roof_step.get_by_text("Your roofs (1)").wait_for()
     roof_step.wait_for_function(STREAMLIT_IDLE)
 
@@ -111,3 +131,170 @@ def test_confirmations_are_inline_status_messages_not_toasts(roof_step: Page) ->
         roof_step.get_by_role("status").filter(has_text="Roof added")
     ).to_be_visible()
     expect(roof_step.locator('[data-testid="stToast"]')).to_have_count(0)
+
+
+# --- Is Google's nearest roof really the house? --------------------------------------
+
+
+def _find(page: Page, address: str) -> None:
+    box = page.get_by_role("combobox", name="Your address")
+    box.press_sequentially(address)
+    box.press("Escape")
+    page.get_by_role("button", name="Find my roof").click()
+    page.get_by_text("Select roofs that belong to you").wait_for()
+    page.wait_for_function(STREAMLIT_IDLE)
+
+
+@pytest.fixture
+def fresh_page(app_url: str):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        block_outside(page, app_url)
+        page.goto(app_url)
+        page.get_by_role("combobox", name="Your address").wait_for()
+        yield page
+        browser.close()
+
+
+def test_far_roof_asks_first_and_does_not_push_adding_it(fresh_page: Page) -> None:
+    _find(fresh_page, "Gartenweg 1, 12345 Musterstadt")
+
+    question = fresh_page.get_by_text("Is it your house?")
+    expect(question).to_contain_text("11 m from your address")
+    expect(question).not_to_contain_text("where you clicked")
+    add = fresh_page.get_by_role("button", name="Add to your roofs")
+    expect(add).to_have_attribute("kind", "secondary")  # not the main action
+    # The question comes before the button, so it's read first.
+    box = fresh_page.locator('[data-testid="stAlertContainer"]').filter(
+        has_text="Is it your house?"
+    )
+    question_box, add_box = box.bounding_box(), add.bounding_box()
+    assert question_box and add_box
+    assert question_box["y"] < add_box["y"]
+
+
+def test_roof_at_the_address_is_offered_directly(fresh_page: Page) -> None:
+    _find(fresh_page, "Musterstraße 1, 12345 Musterstadt")
+
+    expect(fresh_page.get_by_text("Is it your house?")).to_have_count(0)
+    expect(
+        fresh_page.get_by_role("button", name="Add to your roofs")
+    ).to_have_attribute("kind", "primary")
+
+
+# --- Energy step: errors next to the question they belong to -------------------------
+
+
+def test_energy_errors_appear_under_their_questions_and_clear_when_answered(
+    roof_step: Page,
+) -> None:
+    roof_step.get_by_role("button", name="Add to your roofs").click()
+    roof_step.get_by_role("button", name="Continue to energy use").click()
+    roof_step.get_by_text("Your energy use today").wait_for()
+    roof_step.get_by_role("button", name="Continue", exact=True).click()
+    roof_step.wait_for_function(STREAMLIT_IDLE)
+
+    def y(locator) -> float:
+        box = locator.bounding_box()
+        assert box
+        return box["y"]
+
+    people_error = roof_step.get_by_text("Please enter how many people live")
+    people = roof_step.get_by_role("spinbutton", name="People in your household")
+    heating_label = roof_step.get_by_text("How is your home heated?")
+    # Under its field, before the next question.
+    assert y(people) < y(people_error) < y(heating_label)
+    expect(
+        roof_step.get_by_text("Please check the 4 answers marked above")
+    ).to_be_visible()
+
+    people.fill("3")
+    people.press("Enter")
+    roof_step.wait_for_function(STREAMLIT_IDLE)
+    expect(people_error).to_have_count(0)
+    expect(
+        roof_step.get_by_text("Please check the 3 answers marked above")
+    ).to_be_visible()
+
+
+def test_switching_off_a_suggested_face_keeps_the_list_and_leaves_it_out_when_added(
+    roof_step: Page,
+) -> None:
+    south = roof_step.get_by_role(
+        "switch", name="Include suggested roof, face 1 (S 35°)"
+    )
+    north = roof_step.get_by_role(
+        "switch", name="Include suggested roof, face 2 (N 35°)"
+    )
+    _flip(south)
+    roof_step.wait_for_function(STREAMLIT_IDLE)
+
+    # The suggestion's list stays as it is; only the switch changed.
+    expect(south).not_to_be_checked()
+    expect(north).to_be_checked()
+
+    roof_step.get_by_role("button", name="Add to your roofs").click()
+    roof_step.get_by_text("Your roofs (1)").wait_for()
+    roof_step.wait_for_function(STREAMLIT_IDLE)
+    expect(
+        roof_step.get_by_role("switch", name="Include roof 1, face 1 (N 35°)")
+    ).to_be_checked()
+    expect(
+        roof_step.get_by_role("switch", name="Include roof 1, face 2 (N 35°)")
+    ).to_have_count(0)
+    expect(roof_step.get_by_text("excluded", exact=True)).to_have_count(0)
+
+
+def test_energy_number_fields_are_plain_and_large_households_are_fine(
+    roof_step: Page,
+) -> None:
+    roof_step.get_by_role("button", name="Add to your roofs").click()
+    roof_step.get_by_role("button", name="Continue to energy use").click()
+    roof_step.get_by_text("Your energy use today").wait_for()
+    roof_step.get_by_role(
+        "radiogroup", name="Do you have an electric car?"
+    ).get_by_text("I have one", exact=True).click()  # shows the kilometres field too
+    roof_step.wait_for_function(STREAMLIT_IDLE)
+    people = roof_step.get_by_role("spinbutton", name="People in your household")
+    people.fill("100")  # typing shows Streamlit's hint, unless hidden
+
+    for key in ("energy_household", "energy_car_km", "energy_kwh", "energy_price"):
+        field = roof_step.locator(f".st-key-{key}")
+        for extra in (
+            "stNumberInputClearButton",
+            "stNumberInputStepDown",
+            "stNumberInputStepUp",
+            "InputInstructions",
+        ):
+            expect(field.get_by_test_id(extra)).to_be_hidden()
+    km = roof_step.locator(".st-key-energy_car_km").bounding_box()
+    household = roof_step.locator(".st-key-energy_household").bounding_box()
+    assert km and household and km["width"] == household["width"]
+
+    people.press("Tab")
+    roof_step.wait_for_function(STREAMLIT_IDLE)
+    expect(roof_step.get_by_text("outside the allowed range")).to_have_count(0)
+    expect(roof_step.get_by_text("between 1 and 100")).to_have_count(0)
+
+
+def test_back_asks_before_removing_added_roofs(roof_step: Page) -> None:
+    roof_step.get_by_role("button", name="Add to your roofs").click()
+    roof_step.get_by_text("Your roofs (1)").wait_for()
+    roof_step.wait_for_function(STREAMLIT_IDLE)
+
+    roof_step.get_by_role("button", name="Back").click()
+    dialog = roof_step.get_by_role("dialog")
+    expect(dialog).to_contain_text("Your roofs will be removed")
+    dialog.get_by_role("button", name="Cancel").click()
+    expect(dialog).to_be_hidden()
+    expect(roof_step.get_by_text("Your roofs (1)")).to_be_visible()  # kept
+
+    roof_step.get_by_role("button", name="Back").click()
+    roof_step.get_by_role("dialog").get_by_role("button", name="Change address").click()
+    expect(roof_step.get_by_role("button", name="Find my roof")).to_be_visible()
+
+
+def test_back_without_roofs_goes_straight_back(roof_step: Page) -> None:
+    roof_step.get_by_role("button", name="Back").click()
+    expect(roof_step.get_by_role("button", name="Find my roof")).to_be_visible()

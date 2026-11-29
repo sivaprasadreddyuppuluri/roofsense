@@ -8,7 +8,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel
 
-HOUSEHOLD_SIZE_RANGE = (1, 20)
+HOUSEHOLD_SIZE_RANGE = (1, 100)
 ANNUAL_KWH_RANGE = (500, 50_000)
 PRICE_CT_RANGE = (10, 100)
 CAR_KM_RANGE = (1_000, 100_000)
@@ -54,11 +54,19 @@ class EnergyProfile(BaseModel):
 
 
 class EnergyValidationError(ValueError):
-    """The answers are incomplete or implausible. problems are shown to the user."""
+    """The answers are incomplete or implausible. Messages are shown to the user.
 
-    def __init__(self, problems: list[str]):
-        super().__init__(" ".join(problems))
-        self.problems = problems
+    by_field maps each field (the make_energy_profile argument) to its message, so
+    the form can show it next to the question; problems lists them all.
+    """
+
+    def __init__(self, by_field: dict[str, str]):
+        super().__init__(" ".join(by_field.values()))
+        self.by_field = by_field
+
+    @property
+    def problems(self) -> list[str]:
+        return list(self.by_field.values())
 
 
 def make_energy_profile(
@@ -82,31 +90,39 @@ def make_energy_profile(
     heat_pump_plan = None if has_heat_pump else heat_pump_plan
     car_km_per_year = car_km_per_year if has_car else None
 
-    problems = []
+    problems: dict[str, str] = {}
     if household_size is None:
-        problems.append("Please enter how many people live in your household.")
+        problems["household_size"] = (
+            "Please enter how many people live in your household."
+        )
     elif not _within(household_size, HOUSEHOLD_SIZE_RANGE):
-        problems.append("Household size must be between 1 and 20 people.")
+        problems["household_size"] = "Household size must be between 1 and 100 people."
     if not heating:
-        problems.append("Please choose how your home is heated.")
+        problems["heating"] = "Please choose how your home is heated."
     if heating and not has_heat_pump and heat_pump_plan is None:
-        problems.append("Please tell us whether you plan a heat pump.")
+        problems["heat_pump_plan"] = "Please tell us whether you plan a heat pump."
     if electric_car is None:
-        problems.append("Please tell us whether you have an electric car.")
+        problems["electric_car"] = "Please tell us whether you have an electric car."
     if car_km_per_year is not None and not _within(car_km_per_year, CAR_KM_RANGE):
-        problems.append("Distance per year is usually between 1,000 and 100,000 km.")
+        problems["car_km_per_year"] = (
+            "Distance per year is usually between 1,000 and 100,000 km."
+        )
     if battery_interest is None:
-        problems.append("Please tell us whether you're interested in a battery.")
+        problems["battery_interest"] = (
+            "Please tell us whether you're interested in a battery."
+        )
     if annual_kwh is not None and not _within(annual_kwh, ANNUAL_KWH_RANGE):
-        problems.append(
+        problems["annual_kwh"] = (
             "Annual electricity use is usually between 500 and 50,000 kWh. "
             "Please check the number on your bill."
         )
     if price_ct_per_kwh is not None:
         if price_ct_per_kwh < 1:  # typed in euros, e.g. 0.35
-            problems.append("Please enter the price in cents, e.g. 35 for 0.35 €/kWh.")
+            problems["price_ct_per_kwh"] = (
+                "Please enter the price in cents, e.g. 35 for 0.35 €/kWh."
+            )
         elif not _within(price_ct_per_kwh, PRICE_CT_RANGE):
-            problems.append(
+            problems["price_ct_per_kwh"] = (
                 "Price per kWh is usually between 10 and 100 ct. "
                 "Please check the number on your bill."
             )

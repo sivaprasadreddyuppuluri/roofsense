@@ -4,10 +4,12 @@ import pytest
 
 from roofsense.models import BuildingInsights, FaceSource, LatLng, RoofSegment
 from roofsense.roofs import (
+    DIRECTIONS,
     FLAT_ROOF_MAX_PITCH_DEGREES,
     FaceValidationError,
     add_face,
     add_roof,
+    azimuth_for_direction,
     can_continue,
     compass_direction,
     continue_hint,
@@ -15,11 +17,14 @@ from roofsense.roofs import (
     edit_face,
     face_action_label,
     face_label,
+    included_faces,
     orientation_label,
     remove_roof,
     remove_roofs_at,
-    roof_summary,
     roofs_to_submit,
+    select_roof,
+    suggested_roof,
+    toggle_face,
     total_area_m2,
     update_faces,
 )
@@ -132,7 +137,10 @@ def test_face_label_combines_direction_and_pitch(pitch, azimuth, label):
 def test_face_action_label_names_action_roof_and_face():
     face = segment(pitch=35, azimuth=180)
 
-    assert face_action_label("Edit", 1, 2, face) == "Edit roof 1, face 2 (S 35°)"
+    assert face_action_label("Edit", "roof 1", 2, face) == "Edit roof 1, face 2 (S 35°)"
+    assert face_action_label("Include", "suggested roof", 1, face) == (
+        "Include suggested roof, face 1 (S 35°)"
+    )
 
 
 @pytest.mark.parametrize(
@@ -142,7 +150,7 @@ def test_face_action_label_for_faces_without_a_direction(pitch, azimuth, describ
     face = segment(pitch=pitch, azimuth=azimuth)
 
     assert (
-        face_action_label("Delete", 3, 1, face)
+        face_action_label("Delete", "roof 3", 1, face)
         == f"Delete roof 3, face 1 ({described})"
     )
 
@@ -317,25 +325,6 @@ def test_total_area_of_no_roofs_is_zero():
     assert total_area_m2([]) == 0
 
 
-def test_roof_summary_lists_faces_and_area():
-    assert roof_summary(add_roof([], house())[0]) == "2 faces: W 18°, E 20° · 42 m²"
-
-
-def test_roof_summary_uses_singular_for_one_face():
-    shed = building("buildings/shed", segment(area=51.2))
-
-    assert roof_summary(add_roof([], shed)[0]) == "1 face: S 35° · 51 m²"
-
-
-def test_roof_summary_without_faces():
-    roof = add_roof([], house())[0]
-
-    assert roof_summary(update_faces(roof, [])) == "No roof faces"
-
-
-# --- Single-face operations used by the edit dialog -----------------------------
-
-
 def test_edit_face_changes_values_and_keeps_original():
     roof = add_roof([], house())[0]
 
@@ -448,3 +437,84 @@ def test_roofs_without_faces_are_not_submitted():
     empty = delete_face(delete_face(house_roof, 1), 0)
 
     assert roofs_to_submit([empty, house_roof]) == [house_roof]
+
+
+# --- Picking a direction instead of typing degrees -----------------------------------
+
+
+def test_directions_are_the_eight_compass_points_in_order():
+    assert DIRECTIONS == ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+
+
+def test_keeping_the_direction_keeps_the_exact_degrees():
+    assert azimuth_for_direction("W", current=251) == 251
+
+
+def test_a_new_direction_uses_its_centre():
+    assert azimuth_for_direction("S", current=251) == 180
+    assert azimuth_for_direction("NW", current=None) == 315
+
+
+# --- Including or excluding Google's faces -------------------------------------------
+
+
+def test_a_google_face_can_be_excluded_and_included_again():
+    roof = select_roof(house())
+
+    excluded = toggle_face(roof, 1)
+
+    assert [f.excluded for f in excluded.faces] == [False, True]
+    assert included_faces(excluded) == [excluded.faces[0]]
+    assert toggle_face(excluded, 1).faces[1].excluded is False
+
+
+def test_own_faces_are_deleted_not_excluded():
+    own = add_face(select_roof(house()), pitch=30, azimuth=180, area=10)
+
+    with pytest.raises(ValueError, match="delete"):
+        toggle_face(own, 2)
+
+
+def test_excluded_faces_do_not_count():
+    roof = toggle_face(select_roof(house()), 1)
+
+    assert total_area_m2([roof]) == pytest.approx(21.8)
+
+
+def test_cannot_continue_when_every_face_is_excluded():
+    roof = toggle_face(toggle_face(select_roof(house()), 0), 1)
+
+    assert not can_continue([roof])
+
+
+def test_excluded_faces_are_not_submitted():
+    roof = toggle_face(select_roof(house()), 1)
+    all_out = toggle_face(toggle_face(select_roof(house()), 0), 1)
+
+    (submitted,) = roofs_to_submit([roof, all_out])
+
+    assert [f.azimuth_degrees for f in submitted.faces] == [251.1]
+
+
+def test_faces_switched_off_on_the_suggestion_are_left_out_when_adding():
+    (roof,) = add_roof([], house(), excluded={0})
+
+    assert [f.azimuth_degrees for f in roof.faces] == [75.0]  # only the east face
+    assert not any(f.excluded for f in roof.faces)
+
+
+def test_continue_hint_when_every_face_is_switched_off():
+    roof = toggle_face(toggle_face(select_roof(house()), 0), 1)
+
+    assert continue_hint([roof], map_failed=False) == (
+        "All your roof faces are switched off. Switch one back on, or add a roof "
+        "face, to continue."
+    )
+
+
+def test_the_suggestion_keeps_every_face_and_marks_the_switched_off_ones():
+    roof = suggested_roof(house(), excluded={0})
+
+    assert [f.azimuth_degrees for f in roof.faces] == [251.1, 75.0]  # rows stay put
+    assert [f.excluded for f in roof.faces] == [True, False]
+    assert total_area_m2([roof]) == pytest.approx(20.1)  # only what would be added
