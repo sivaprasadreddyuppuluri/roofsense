@@ -2,7 +2,7 @@
 to add one. No contact address or other offer is shown instead (not in the brief)."""
 
 import pytest
-from e2e_helpers import STREAMLIT_IDLE, block_outside
+from e2e_helpers import STREAMLIT_IDLE, block_outside, click_until
 from playwright.sync_api import Page, expect, sync_playwright
 
 NO_ROOF_HINT = "Add at least one roof to continue"
@@ -189,9 +189,7 @@ def test_roof_at_the_address_is_offered_directly(fresh_page: Page) -> None:
 def test_energy_errors_appear_under_their_questions_and_clear_when_answered(
     roof_step: Page,
 ) -> None:
-    roof_step.get_by_role("button", name="Add to your roofs").click()
-    roof_step.get_by_role("button", name="Continue to energy use").click()
-    roof_step.get_by_text("Your energy use today").wait_for()
+    _to_energy_step(roof_step)
     roof_step.get_by_role("button", name="Continue", exact=True).click()
     roof_step.wait_for_function(STREAMLIT_IDLE)
 
@@ -249,9 +247,7 @@ def test_switching_off_a_suggested_face_keeps_the_list_and_leaves_it_out_when_ad
 def test_energy_number_fields_are_plain_and_large_households_are_fine(
     roof_step: Page,
 ) -> None:
-    roof_step.get_by_role("button", name="Add to your roofs").click()
-    roof_step.get_by_role("button", name="Continue to energy use").click()
-    roof_step.get_by_text("Your energy use today").wait_for()
+    _to_energy_step(roof_step)
     roof_step.get_by_role(
         "radiogroup", name="Do you have an electric car?"
     ).get_by_text("I have one", exact=True).click()  # shows the kilometres field too
@@ -298,3 +294,18 @@ def test_back_asks_before_removing_added_roofs(roof_step: Page) -> None:
 def test_back_without_roofs_goes_straight_back(roof_step: Page) -> None:
     roof_step.get_by_role("button", name="Back").click()
     expect(roof_step.get_by_role("button", name="Find my roof")).to_be_visible()
+
+
+def _to_energy_step(page: Page) -> None:
+    """Add the suggested roof and go on to the energy step, robust to lost clicks."""
+    click_until(
+        page,
+        page.get_by_role("button", name="Add to your roofs"),
+        shows=page.get_by_text("Your roofs (1)"),
+    )
+    click_until(
+        page,
+        page.get_by_role("button", name="Continue to energy use"),
+        shows=page.get_by_text("Your energy use today"),
+    )
+    page.wait_for_function(STREAMLIT_IDLE)

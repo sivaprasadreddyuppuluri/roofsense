@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from uuid import uuid4
 
 import pytest
-from e2e_helpers import ADMIN_PASSWORD, STREAMLIT_IDLE, block_outside
+from e2e_helpers import ADMIN_PASSWORD, STREAMLIT_IDLE, block_outside, click_until
 from playwright.sync_api import Page, expect, sync_playwright
 
 from roofsense.storage import connect, list_submissions, load_submission
@@ -79,7 +79,11 @@ def test_homeowner_journey_reaches_the_account_manager(
     ).to_be_visible()
 
     # AC8: energy use, including the numbers from the bill.
-    page.get_by_role("button", name="Continue to energy use").click()
+    click_until(
+        page,
+        page.get_by_role("button", name="Continue to energy use"),
+        shows=page.get_by_text("Your energy use today"),
+    )
     page.get_by_text("Your energy use today").wait_for()
     _homeowner_text_is_free_of_money_figures(page)
     people = page.get_by_role("spinbutton", name="People in your household")
@@ -235,8 +239,16 @@ def test_no_press_enter_hints_while_typing(page: Page) -> None:
     address.press_sequentially("Musterstr")
     page.get_by_role("option").first.wait_for()
     page.get_by_role("button", name="Find my roof").click()
-    page.get_by_role("button", name="Add to your roofs").click()
-    page.get_by_role("button", name="Continue to energy use").click()
+    click_until(
+        page,
+        page.get_by_role("button", name="Add to your roofs"),
+        shows=page.get_by_text("Your roofs (1)"),
+    )
+    click_until(
+        page,
+        page.get_by_role("button", name="Continue to energy use"),
+        shows=page.get_by_text("Your energy use today"),
+    )
     people = page.get_by_role("spinbutton", name="People in your household")
     people.fill("3")
     people.press("Tab")
