@@ -190,7 +190,12 @@ def test_energy_errors_appear_under_their_questions_and_clear_when_answered(
     roof_step: Page,
 ) -> None:
     _to_energy_step(roof_step)
-    roof_step.get_by_role("button", name="Continue", exact=True).click()
+    people_error = roof_step.get_by_text("Please enter how many people live")
+    click_until(
+        roof_step,
+        roof_step.get_by_role("button", name="Continue", exact=True),
+        shows=people_error,
+    )
     roof_step.wait_for_function(STREAMLIT_IDLE)
 
     def y(locator) -> float:
@@ -198,7 +203,6 @@ def test_energy_errors_appear_under_their_questions_and_clear_when_answered(
         assert box
         return box["y"]
 
-    people_error = roof_step.get_by_text("Please enter how many people live")
     people = roof_step.get_by_role("spinbutton", name="People in your household")
     heating_label = roof_step.get_by_text("How is your home heated?")
     # Under its field, before the next question.

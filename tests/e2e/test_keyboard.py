@@ -8,7 +8,7 @@ wording (that stays a manual check).
 from collections.abc import Iterator
 
 import pytest
-from e2e_helpers import STREAMLIT_IDLE, block_outside
+from e2e_helpers import STREAMLIT_IDLE, block_outside, press_until
 from playwright.sync_api import Page, expect, sync_playwright
 
 # Streamlit animates a field's frame to the focus colour over 0.2 s.
@@ -160,21 +160,32 @@ def test_energy_step_can_be_completed_with_the_keyboard(roof_step: Page) -> None
     roof_step.keyboard.type("3")
     roof_step.keyboard.press("Tab")  # leaves the field: Streamlit takes the value
     roof_step.wait_for_function(STREAMLIT_IDLE)
-    roof_step.get_by_role("button", name="Gas").focus()
-    roof_step.keyboard.press("Space")
-    roof_step.wait_for_function(STREAMLIT_IDLE)
-    roof_step.get_by_role(
-        "radiogroup", name="Planning to switch to a heat pump?"
-    ).get_by_role("radio").first.focus()
-    roof_step.keyboard.press("Space")
-    for group in ("Do you have an electric car?", "Interested in a home battery?"):
-        roof_step.wait_for_function(STREAMLIT_IDLE)
-        roof_step.get_by_role("radiogroup", name=group).get_by_role(
-            "radio"
-        ).first.focus()
-        roof_step.keyboard.press("Space")
-    roof_step.wait_for_function(STREAMLIT_IDLE)
-    roof_step.get_by_role("button", name="Continue", exact=True).focus()
-    roof_step.keyboard.press("Enter")
+    # Each press waits for its effect: on a slow machine a press can land while
+    # Streamlit is still redrawing and get lost (then it's pressed again).
+    gas = roof_step.get_by_role("button", name="Gas")
+    press_until(
+        roof_step,
+        gas,
+        "Space",
+        shows=roof_step.get_by_role("button", name="Gas", pressed=True),
+    )
+    for group_name in (
+        "Planning to switch to a heat pump?",
+        "Do you have an electric car?",
+        "Interested in a home battery?",
+    ):
+        group = roof_step.get_by_role("radiogroup", name=group_name)
+        press_until(
+            roof_step,
+            group.get_by_role("radio").first,
+            "Space",
+            shows=group.get_by_role("radio", checked=True),
+        )
+    press_until(
+        roof_step,
+        roof_step.get_by_role("button", name="Continue", exact=True),
+        "Enter",
+        shows=roof_step.get_by_text("How can we reach you?"),
+    )
 
     expect(roof_step.get_by_text("How can we reach you?")).to_be_visible()

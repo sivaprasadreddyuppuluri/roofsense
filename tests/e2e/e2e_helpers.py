@@ -143,3 +143,27 @@ def click_until(page: Page, button: Locator, shows: Locator, attempts: int = 3) 
     page.wait_for_function(STREAMLIT_IDLE)
     button.click()
     shows.wait_for()
+
+
+def press_until(
+    page: Page, target: Locator, key: str, shows: Locator, attempts: int = 3
+) -> None:
+    """Focus an element and press a key until what it should show appears.
+
+    The keyboard twin of click_until: a key press that lands while Streamlit is
+    still redrawing gets lost the same way. Only for keys that are safe to repeat
+    once they took effect (Space on a radio, Enter on a button that moves on).
+    """
+    for _ in range(attempts - 1):
+        page.wait_for_function(STREAMLIT_IDLE)
+        target.focus()
+        page.keyboard.press(key)
+        try:
+            shows.wait_for(timeout=10_000)
+            return
+        except PlaywrightTimeout:
+            continue  # the key press was lost: try again
+    page.wait_for_function(STREAMLIT_IDLE)
+    target.focus()
+    page.keyboard.press(key)
+    shows.wait_for()
