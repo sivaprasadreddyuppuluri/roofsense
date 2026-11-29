@@ -3,6 +3,7 @@ name = "roofsense"
 version = "0.1.0"
 description = "Homeowner solar onboarding that pre-fills roof data from Google Solar API"
 readme = "README.md"
+license = "MIT"
 authors = [
     { name = "Siva Uppuluri" }
 ]

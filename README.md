@@ -97,3 +97,7 @@ All settings live in the file `.env`, which stays on your computer and is never 
 - Tests: `make test` (no API keys needed; all Google responses are fictional fixtures). It includes an accessibility test that opens every screen in a browser; `make setup` downloads that browser (Chromium, about 150 MB) once.
 - Lint, format and type checks: `make lint`
 - Deploy: `make deploy` (not deployed yet)
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The bundled Inter font (`src/roofsense/static/fonts/`) is under its own SIL Open Font License, included next to it.
