@@ -23,6 +23,11 @@ WCAG_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
 # passes there passes everywhere on the real background.
 WORST_CASE_BACKGROUND = ".stApp { background: #d4effd !important; }"
 
+# New elements fade in. Measured mid-fade, text looks pale and fails contrast, so
+# wait for every finite animation to end (endless ones, like spinners, never do).
+ANIMATIONS_DONE = """() => document.getAnimations().every(a =>
+    a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity)"""
+
 # "Incomplete" results axe can't decide, reviewed and accepted: (rule, part of the
 # element's selector, why). Anything else axe can't decide fails the test.
 KNOWN_INCOMPLETE: list[tuple[str, str, str]] = [
@@ -74,6 +79,7 @@ def findings(app_url: str) -> dict[str, list[dict]]:
 
         def check(screen: str) -> None:
             page.wait_for_function(STREAMLIT_IDLE)
+            page.wait_for_function(ANIMATIONS_DONE)
             page.add_style_tag(content=WORST_CASE_BACKGROUND)
             result = axe.run(
                 page, options={"runOnly": {"type": "tag", "values": WCAG_AA}}
@@ -123,7 +129,11 @@ def _walk(page: Page, url: str, check) -> None:
     )
     check("roofs with one added")
 
-    page.get_by_role("button", name="Edit roof 1, face 1 (S 35°)").click()
+    click_until(
+        page,
+        page.get_by_role("button", name="Edit roof 1, face 1 (S 35°)"),
+        shows=page.get_by_role("dialog"),
+    )
     dialog = page.get_by_role("dialog")
     dialog.wait_for()
     check("edit face dialog")
@@ -200,7 +210,11 @@ def _walk(page: Page, url: str, check) -> None:
     page.get_by_text("Area by direction").wait_for()
     check("admin enquiry")
 
-    page.get_by_role("button", name="Delete enquiry").click()
+    click_until(
+        page,
+        page.get_by_role("button", name="Delete enquiry"),
+        shows=page.get_by_role("dialog"),
+    )
     dialog = page.get_by_role("dialog")
     dialog.wait_for()
     check("admin delete dialog")

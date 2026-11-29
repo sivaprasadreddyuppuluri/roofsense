@@ -119,7 +119,11 @@ def test_a_roof_entered_by_hand_lets_the_homeowner_continue(roof_step: Page) -> 
         roof_step.get_by_role("button", name="Add a roof by hand"),
         shows=roof_step.get_by_text("Your roofs (1)"),
     )
-    roof_step.get_by_role("button", name="Add a roof face").click()
+    click_until(
+        roof_step,
+        roof_step.get_by_role("button", name="Add a roof face"),
+        shows=roof_step.get_by_role("dialog"),
+    )
     dialog = roof_step.get_by_role("dialog")
     dialog.get_by_role("radio", name="S", exact=True).click()  # faces south
     dialog.get_by_role("spinbutton", name="Pitch (°)").fill("30")
@@ -307,21 +311,35 @@ def test_back_asks_before_removing_added_roofs(roof_step: Page) -> None:
     )
     roof_step.wait_for_function(STREAMLIT_IDLE)
 
-    roof_step.get_by_role("button", name="Back").click()
+    click_until(
+        roof_step,
+        roof_step.get_by_role("button", name="Back"),
+        shows=roof_step.get_by_role("dialog"),
+    )
     dialog = roof_step.get_by_role("dialog")
     expect(dialog).to_contain_text("Your roofs will be removed")
     dialog.get_by_role("button", name="Cancel").click()
     expect(dialog).to_be_hidden()
     expect(roof_step.get_by_text("Your roofs (1)")).to_be_visible()  # kept
 
-    roof_step.get_by_role("button", name="Back").click()
-    roof_step.get_by_role("dialog").get_by_role("button", name="Change address").click()
-    expect(roof_step.get_by_role("button", name="Find my roof")).to_be_visible()
+    click_until(
+        roof_step,
+        roof_step.get_by_role("button", name="Back"),
+        shows=roof_step.get_by_role("dialog"),
+    )
+    click_until(
+        roof_step,
+        roof_step.get_by_role("dialog").get_by_role("button", name="Change address"),
+        shows=roof_step.get_by_role("button", name="Find my roof"),
+    )
 
 
 def test_back_without_roofs_goes_straight_back(roof_step: Page) -> None:
-    roof_step.get_by_role("button", name="Back").click()
-    expect(roof_step.get_by_role("button", name="Find my roof")).to_be_visible()
+    click_until(
+        roof_step,
+        roof_step.get_by_role("button", name="Back"),
+        shows=roof_step.get_by_role("button", name="Find my roof"),
+    )
 
 
 def _to_energy_step(page: Page) -> None:
