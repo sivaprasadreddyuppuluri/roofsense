@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
-from e2e_helpers import ADMIN_PASSWORD, STREAMLIT_IDLE, block_outside
+from e2e_helpers import ADMIN_PASSWORD, STREAMLIT_IDLE, block_outside, box_of
 from playwright.sync_api import expect, sync_playwright
 
 from roofsense.contact import make_contact
@@ -132,8 +132,7 @@ def test_after_a_delete_no_other_enquiry_is_selected_by_itself(
         page.get_by_role("heading", name=f"{group} 3").wait_for()
         # Select the middle row (the list is drawn on a canvas: click its checkbox).
         grid = page.locator('[class*="st-key-enquiry_list"] canvas').first
-        box = grid.bounding_box()
-        assert box
+        box = box_of(page, grid)
         page.mouse.click(box["x"] + 16, box["y"] + 35 * 2.5)
         page.get_by_role("heading", name=f"{group} 2").wait_for()
 

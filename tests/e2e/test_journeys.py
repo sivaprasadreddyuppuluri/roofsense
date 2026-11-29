@@ -10,7 +10,13 @@ from collections.abc import Iterator
 from uuid import uuid4
 
 import pytest
-from e2e_helpers import ADMIN_PASSWORD, STREAMLIT_IDLE, block_outside, click_until
+from e2e_helpers import (
+    ADMIN_PASSWORD,
+    STREAMLIT_IDLE,
+    block_outside,
+    box_of,
+    click_until,
+)
 from playwright.sync_api import Page, expect, sync_playwright
 
 from roofsense.storage import connect, list_submissions, load_submission
@@ -208,8 +214,8 @@ def test_homeowners_see_no_developer_controls_and_little_empty_space(
     expect(page.get_by_role("button", name="Deploy")).to_have_count(0)
     expect(page.get_by_role("button", name="Main menu")).to_have_count(0)
     # The title starts near the top, so each step's controls fit a laptop screen.
-    title = page.get_by_role("heading", name="RoofSense").bounding_box()
-    assert title and title["y"] < 80, title
+    title = box_of(page, page.get_by_role("heading", name="RoofSense"))
+    assert title["y"] < 80, title
 
 
 def test_address_step_says_what_happens_and_why_the_address_is_needed(

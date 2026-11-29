@@ -20,7 +20,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from playwright.sync_api import Locator, Page, Route
+from playwright.sync_api import FloatRect, Locator, Page, Route
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 ADMIN_PASSWORD = "test-password"
@@ -167,3 +167,16 @@ def press_until(
     target.focus()
     page.keyboard.press(key)
     shows.wait_for()
+
+
+def box_of(page: Page, element: Locator) -> FloatRect:
+    """Where an element is on screen, measured once the page has settled.
+
+    A redraw replaces elements for a moment, and bounding_box() then returns
+    None. Waiting for Streamlit and for the element first avoids that.
+    """
+    page.wait_for_function(STREAMLIT_IDLE)
+    element.wait_for()
+    box = element.bounding_box()
+    assert box, f"{element} has no box"
+    return box

@@ -2,7 +2,7 @@
 to add one. No contact address or other offer is shown instead (not in the brief)."""
 
 import pytest
-from e2e_helpers import STREAMLIT_IDLE, block_outside, click_until
+from e2e_helpers import STREAMLIT_IDLE, block_outside, box_of, click_until
 from playwright.sync_api import Page, expect, sync_playwright
 
 NO_ROOF_HINT = "Add at least one roof to continue"
@@ -190,8 +190,7 @@ def test_far_roof_asks_first_and_does_not_push_adding_it(fresh_page: Page) -> No
     box = fresh_page.locator('[data-testid="stAlertContainer"]').filter(
         has_text="Is it your house?"
     )
-    question_box, add_box = box.bounding_box(), add.bounding_box()
-    assert question_box and add_box
+    question_box, add_box = box_of(fresh_page, box), box_of(fresh_page, add)
     assert question_box["y"] < add_box["y"]
 
 
@@ -220,9 +219,7 @@ def test_energy_errors_appear_under_their_questions_and_clear_when_answered(
     roof_step.wait_for_function(STREAMLIT_IDLE)
 
     def y(locator) -> float:
-        box = locator.bounding_box()
-        assert box
-        return box["y"]
+        return box_of(roof_step, locator)["y"]
 
     people = roof_step.get_by_role("spinbutton", name="People in your household")
     heating_label = roof_step.get_by_text("How is your home heated?")
@@ -292,9 +289,9 @@ def test_energy_number_fields_are_plain_and_large_households_are_fine(
             "InputInstructions",
         ):
             expect(field.get_by_test_id(extra)).to_be_hidden()
-    km = roof_step.locator(".st-key-energy_car_km").bounding_box()
-    household = roof_step.locator(".st-key-energy_household").bounding_box()
-    assert km and household and km["width"] == household["width"]
+    km = box_of(roof_step, roof_step.locator(".st-key-energy_car_km"))
+    household = box_of(roof_step, roof_step.locator(".st-key-energy_household"))
+    assert km["width"] == household["width"]
 
     people.press("Tab")
     roof_step.wait_for_function(STREAMLIT_IDLE)
