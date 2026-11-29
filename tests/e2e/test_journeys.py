@@ -65,8 +65,11 @@ def test_homeowner_journey_reaches_the_account_manager(
         expect(
             page.get_by_role("switch", name=f"Include suggested roof, {face}")
         ).to_be_checked()
-    page.get_by_role("button", name="Add to your roofs").click()
-    page.get_by_text("Your roofs (1)").wait_for()
+    click_until(
+        page,
+        page.get_by_role("button", name="Add to your roofs"),
+        shows=page.get_by_text("Your roofs (1)"),
+    )
     _homeowner_text_is_free_of_money_figures(page)
 
     # AC5: correcting a pre-filled value.
@@ -111,8 +114,11 @@ def test_homeowner_journey_reaches_the_account_manager(
     page.get_by_role("textbox", name="Your name").fill(name)
     page.get_by_role("textbox", name="Email address").fill(email)
     page.get_by_text("I agree that RoofSense stores").click()
-    page.get_by_role("button", name="Send my enquiry").click()
-    page.get_by_text("your enquiry has been sent").wait_for()
+    click_until(
+        page,
+        page.get_by_role("button", name="Send my enquiry"),
+        shows=page.get_by_text("your enquiry has been sent"),
+    )
     _homeowner_text_is_free_of_money_figures(page)  # AC13
 
     # AC10 (and AC7): saved, with where each value came from.
@@ -182,8 +188,11 @@ def test_roof_lookup_error_gives_a_plain_message_with_a_next_step(page: Page) ->
     address = page.get_by_role("combobox", name="Your address")
     address.press_sequentially("Dachstörung 1, 12345 Musterstadt")
     address.press("Escape")
-    page.get_by_role("button", name="Find my roof").click()
-    page.get_by_text("Select roofs that belong to you").wait_for()
+    click_until(
+        page,
+        page.get_by_role("button", name="Find my roof"),
+        shows=page.get_by_text("Select roofs that belong to you"),
+    )
     _idle(page)
 
     message = page.get_by_text("couldn't look up the roof right now")

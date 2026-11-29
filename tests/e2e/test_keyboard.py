@@ -47,10 +47,12 @@ def roof_step(app_url: str) -> Iterator[Page]:
         page.keyboard.press("ArrowDown")  # pick the first suggestion
         page.keyboard.press("Enter")  # fills the field
         page.keyboard.press("Tab")  # to "Find my roof"
-        page.keyboard.press("Enter")
-        page.get_by_role("button", name="Add to your roofs").focus()
-        page.keyboard.press("Enter")
-        page.get_by_text("Your roofs (1)").wait_for()
+        expect(page.get_by_role("button", name="Find my roof")).to_be_focused()
+        add = page.get_by_role("button", name="Add to your roofs")
+        press_until(
+            page, page.get_by_role("button", name="Find my roof"), "Enter", shows=add
+        )
+        press_until(page, add, "Enter", shows=page.get_by_text("Your roofs (1)"))
         page.wait_for_function(STREAMLIT_IDLE)
         yield page
         browser.close()

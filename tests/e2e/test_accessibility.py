@@ -109,12 +109,18 @@ def _walk(page: Page, url: str, check) -> None:
     page.get_by_role("option").first.wait_for()
     check("address with suggestions")
 
-    page.get_by_role("button", name="Find my roof").click()
-    page.get_by_role("button", name="Add to your roofs").wait_for()
+    click_until(
+        page,
+        page.get_by_role("button", name="Find my roof"),
+        shows=page.get_by_role("button", name="Add to your roofs"),
+    )
     check("roofs with a candidate")
 
-    page.get_by_role("button", name="Add to your roofs").click()
-    page.get_by_text("Your roofs (1)").wait_for()
+    click_until(
+        page,
+        page.get_by_role("button", name="Add to your roofs"),
+        shows=page.get_by_text("Your roofs (1)"),
+    )
     check("roofs with one added")
 
     page.get_by_role("button", name="Edit roof 1, face 1 (S 35°)").click()
@@ -124,14 +130,12 @@ def _walk(page: Page, url: str, check) -> None:
     page.keyboard.press("Escape")
     dialog.wait_for(state="hidden")
 
-    page.get_by_role("button", name="Add a roof face").click()
-    dialog.wait_for()
+    click_until(page, page.get_by_role("button", name="Add a roof face"), shows=dialog)
     check("add face dialog")
     page.keyboard.press("Escape")
     dialog.wait_for(state="hidden")
 
-    page.get_by_role("button", name="Back").click()
-    dialog.wait_for()
+    click_until(page, page.get_by_role("button", name="Back"), shows=dialog)
     check("change address dialog")
     dialog.get_by_role("button", name="Cancel").click()
     dialog.wait_for(state="hidden")
@@ -144,8 +148,11 @@ def _walk(page: Page, url: str, check) -> None:
     page.get_by_text("Your energy use today").wait_for()
     check("energy")
 
-    page.get_by_role("button", name="Continue", exact=True).click()
-    page.get_by_text("Please enter how many people").wait_for()
+    click_until(
+        page,
+        page.get_by_role("button", name="Continue", exact=True),
+        shows=page.get_by_text("Please enter how many people"),
+    )
     check("energy with errors")
 
     people = page.get_by_role("spinbutton", name="People in your household")
@@ -158,20 +165,29 @@ def _walk(page: Page, url: str, check) -> None:
     page.get_by_role("radiogroup", name="Interested in a home battery?").get_by_text(
         "Not sure", exact=True
     ).click()
-    page.get_by_role("button", name="Continue", exact=True).click()
-    page.get_by_text("How can we reach you?").wait_for()
+    click_until(
+        page,
+        page.get_by_role("button", name="Continue", exact=True),
+        shows=page.get_by_text("How can we reach you?"),
+    )
     check("contact")
 
-    page.get_by_role("button", name="Send my enquiry").click()
-    page.get_by_text("Please enter your name").wait_for()
+    click_until(
+        page,
+        page.get_by_role("button", name="Send my enquiry"),
+        shows=page.get_by_text("Please enter your name"),
+    )
     check("contact with errors")
 
     page.get_by_role("textbox", name="Your name").fill("Erika Mustermann")
     page.get_by_role("textbox", name="Email address").fill("erika@example.com")
     # Streamlit's label sits on top of the checkbox, so click the label text.
     page.get_by_text("I agree that RoofSense stores").click()
-    page.get_by_role("button", name="Send my enquiry").click()
-    page.get_by_text("your enquiry has been sent").wait_for()
+    click_until(
+        page,
+        page.get_by_role("button", name="Send my enquiry"),
+        shows=page.get_by_text("your enquiry has been sent"),
+    )
     check("done")
 
     page.goto(f"{url}/?view=manager")
