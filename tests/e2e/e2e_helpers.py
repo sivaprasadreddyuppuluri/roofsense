@@ -20,7 +20,8 @@ from pathlib import Path
 
 import httpx
 import pytest
-from playwright.sync_api import Page, Route
+from playwright.sync_api import Locator, Page, Route
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 ADMIN_PASSWORD = "test-password"
 
@@ -122,3 +123,23 @@ def block_outside(
             route.abort()
 
     page.route("**/*", handle)
+
+
+def click_until(page: Page, button: Locator, shows: Locator, attempts: int = 3) -> None:
+    """Click a button that moves the app on, until what it should show appears.
+
+    On a slow machine (CI) a click can land while Streamlit is still redrawing
+    the page and get lost. Then wait for the redraw and click again. If the
+    result never appears, the last wait fails with Playwright's own message.
+    """
+    for _ in range(attempts - 1):
+        page.wait_for_function(STREAMLIT_IDLE)
+        button.click()
+        try:
+            shows.wait_for(timeout=10_000)
+            return
+        except PlaywrightTimeout:
+            continue  # the click was lost: try again
+    page.wait_for_function(STREAMLIT_IDLE)
+    button.click()
+    shows.wait_for()

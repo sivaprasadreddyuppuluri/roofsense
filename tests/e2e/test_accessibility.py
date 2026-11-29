@@ -13,7 +13,7 @@ import re
 
 import pytest
 from axe_playwright_python.sync_playwright import Axe
-from e2e_helpers import ADMIN_PASSWORD, STREAMLIT_IDLE, block_outside
+from e2e_helpers import ADMIN_PASSWORD, STREAMLIT_IDLE, block_outside, click_until
 from playwright.sync_api import Page, sync_playwright
 
 WCAG_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
@@ -136,7 +136,11 @@ def _walk(page: Page, url: str, check) -> None:
     dialog.get_by_role("button", name="Cancel").click()
     dialog.wait_for(state="hidden")
 
-    page.get_by_role("button", name="Continue to energy use").click()
+    click_until(
+        page,
+        page.get_by_role("button", name="Continue to energy use"),
+        shows=page.get_by_text("Your energy use today"),
+    )
     page.get_by_text("Your energy use today").wait_for()
     check("energy")
 
