@@ -10,6 +10,7 @@ from roofsense.onboarding import (
     UnsupportedCountryError,
     distance_m,
     distance_to_bounds_m,
+    far_roof_note,
     locate_address,
     locate_place,
     look_up_roof_at,
@@ -133,11 +134,11 @@ def test_point_diagonally_outside_box_measures_to_nearest_corner():
     assert distance_to_bounds_m(point, BOX) == pytest.approx(expected)
 
 
-def lookup_at(load_json, point: LatLng):
+def lookup_at(load_json, point: LatLng, *, from_address: bool = False):
     client = mock_client(
         lambda request: httpx.Response(200, json=load_json("solar_building.json"))
     )
-    return look_up_roof_at(client, point, API_KEY)
+    return look_up_roof_at(client, point, API_KEY, from_address=from_address)
 
 
 def test_click_on_the_roof_is_not_flagged(load_json):
@@ -216,3 +217,41 @@ def test_chosen_suggestion_outside_germany_is_still_rejected(load_json):
 
     with pytest.raises(UnsupportedCountryError):
         locate_place(client, "FICTIONAL_PLACE_AT", API_KEY)
+
+
+# --- A roof found some way from where we looked: ask before using it ----------------
+
+FAR = LatLng(latitude=52.10025, longitude=13.2)  # about 11 m outside the roof
+NEAR = LatLng(latitude=52.1, longitude=13.2)  # on the roof
+
+
+def test_far_roof_from_the_address_asks_whether_it_is_the_house(load_json):
+    note = far_roof_note(lookup_at(load_json, FAR, from_address=True))
+
+    assert note == (
+        "We found the nearest roof 11 m from your address. Is it your house? "
+        "If not, click your roof on the map."
+    )
+
+
+def test_far_roof_from_a_click_says_where_the_closest_roof_is(load_json):
+    note = far_roof_note(lookup_at(load_json, FAR))
+
+    assert note == (
+        "There's no roof data exactly where you clicked. This is the closest roof, "
+        "11 m away. Make sure it's yours."
+    )
+
+
+def test_far_roof_without_a_map_points_to_adding_it_by_hand(load_json):
+    note = far_roof_note(lookup_at(load_json, FAR, from_address=True), map_failed=True)
+
+    assert note == (
+        "We found the nearest roof 11 m from your address. Is it your house? "
+        "If not, use “Add a roof by hand”."
+    )
+
+
+@pytest.mark.parametrize("from_address", [True, False])
+def test_roof_at_the_point_needs_no_note(load_json, from_address):
+    assert far_roof_note(lookup_at(load_json, NEAR, from_address=from_address)) is None

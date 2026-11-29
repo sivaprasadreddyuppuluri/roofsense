@@ -41,10 +41,34 @@ class RoofLookup(BaseModel):
     building: BuildingInsights
     distance_m: float  # search point -> building centre
     distance_to_roof_m: float  # search point -> building outline; 0 = clicked on it
+    from_address: bool = False  # searched at the address (True) or a click (False)
 
     @property
     def clicked_off_roof(self) -> bool:
         return self.distance_to_roof_m > OFF_ROOF_WARNING_M
+
+
+def far_roof_note(lookup: RoofLookup, *, map_failed: bool = False) -> str | None:
+    """What to say when Google's roof is some way from where we looked, else None.
+
+    Google snaps to the nearest building, which can be a shed or a neighbour's
+    roof, so the homeowner confirms it before it counts as theirs.
+    """
+    if not lookup.clicked_off_roof:
+        return None
+    metres = f"{lookup.distance_to_roof_m:.0f} m"
+    if lookup.from_address:
+        other_roof = (
+            "use “Add a roof by hand”." if map_failed else "click your roof on the map."
+        )
+        return (
+            f"We found the nearest roof {metres} from your address. Is it your "
+            f"house? If not, {other_roof}"
+        )
+    return (
+        "There's no roof data exactly where you clicked. This is the closest roof, "
+        f"{metres} away. Make sure it's yours."
+    )
 
 
 def locate_address(client: httpx.Client, address: str, api_key: str) -> GeocodedAddress:
@@ -79,7 +103,9 @@ def _supported(geocoded: GeocodedAddress) -> GeocodedAddress:
     return geocoded
 
 
-def look_up_roof_at(client: httpx.Client, point: LatLng, api_key: str) -> RoofLookup:
+def look_up_roof_at(
+    client: httpx.Client, point: LatLng, api_key: str, *, from_address: bool = False
+) -> RoofLookup:
     building = find_closest_building(client, point.latitude, point.longitude, api_key)
     to_centre = distance_m(
         point.latitude,
@@ -97,6 +123,7 @@ def look_up_roof_at(client: httpx.Client, point: LatLng, api_key: str) -> RoofLo
         building=building,
         distance_m=to_centre,
         distance_to_roof_m=to_roof,
+        from_address=from_address,
     )
 
 

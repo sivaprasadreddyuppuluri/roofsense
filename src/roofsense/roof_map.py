@@ -9,7 +9,13 @@ from pathlib import Path
 from pydantic import BaseModel
 from streamlit.components.v2 import component
 
-from roofsense.map_data import MapLayers, Point, parse_click, parse_outline
+from roofsense.map_data import (
+    MapLayers,
+    Point,
+    parse_click,
+    parse_face_click,
+    parse_outline,
+)
 from roofsense.models import LatLng
 
 # isolate_styles=False: Google Maps adds its CSS to the page <head>, which a
@@ -25,6 +31,7 @@ class MapEvents(BaseModel):
     click: LatLng | None = None  # the homeowner clicked the map
     outline: list[LatLng] | None = None  # the homeowner finished drawing a roof
     failed: bool = False  # the map couldn't load (blocked, or the browser key rejected)
+    face: tuple[str, int] | None = None  # (roof, index) of a clicked Google face
 
 
 def roof_map(
@@ -49,9 +56,11 @@ def roof_map(
         on_click_change=lambda: None,
         on_outline_change=lambda: None,
         on_failed_change=lambda: None,
+        on_face_change=lambda: None,
     )
     return MapEvents(
         click=parse_click(result.click),
         outline=parse_outline(result.outline),
         failed=result.failed is True,
+        face=parse_face_click(result.face),
     )

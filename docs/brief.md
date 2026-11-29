@@ -1,6 +1,6 @@
 # Product brief: RoofSense
 
-Status: agreed · Last updated: 2026-11-22
+Status: agreed · Last updated: 2026-11-23
 
 This brief is the authoritative description of what RoofSense is for, what it does and what counts as done. Other documents point here instead of repeating it.
 
@@ -29,7 +29,7 @@ RoofSense works if:
 1. **Address step:** address suggestions while typing. Only addresses in Germany are accepted; anywhere else gets a clear "not supported at this time" message.
 2. **Roof step:** the building is shown on a Google map, and its roof faces (area, direction, pitch) are pre-filled from the Google Solar API.
 3. **More roofs:** the homeowner can click further buildings (for example a detached garage) to add them, pre-filled where data exists. A warning appears when roofs overlap or a click misses a roof.
-4. **Corrections and manual entry:** every value can be edited. Missing roofs can be drawn on the map (including hip roofs) and filled in by hand.
+4. **Corrections and manual entry:** every value can be edited. Each of Google's roof faces can be included or excluded, by clicking it on the map or with its switch in the roof list; only included faces are sent. Missing roofs can be drawn on the map (including hip roofs) and filled in by hand, and the homeowner's own faces can be deleted.
 5. **Data origin:** every roof value records whether it came from the API or the homeowner, together with the data quality the API reports.
 6. **Energy use step:** electricity use and the current electricity price, heating (several sources possible), heat pump plans, electric car and interest in a battery. The electricity price is stored for the account manager only; it is not used in any calculation in this product.
 7. **Contact step:** name, email address and consent to be contacted.
@@ -75,7 +75,7 @@ Light, calm and neutral: near-black on white with soft grey surfaces, rounded co
 - AC2: An address outside Germany shows a clear "not supported at this time" message, and the flow does not continue.
 - AC3: For a German address with Solar API data, the building appears on the map and its roof faces are listed with area, direction and pitch, pre-filled from the API.
 - AC4: Clicking another building on the map adds it as a further roof, pre-filled where the API has data. Clicking off a roof, or overlapping an existing roof, shows a warning.
-- AC5: The homeowner can change any pre-filled value, delete a face, and draw a missing roof on the map and fill it in by hand.
+- AC5: The homeowner can change any pre-filled value; include or exclude each of Google's faces (on the map or in the roof list); faces switched off on the suggested roof are left out when it is added, while faces switched off on an added roof stay visible so they can be included again; delete faces they added; and draw a missing roof on the map and fill it in by hand. Only included faces count towards the total and are saved.
 - AC6: When the API has no data for an address, the homeowner can still complete the roof step by hand. Until at least one roof is added, "Continue" is disabled and a hint says to draw the roof on the map.
 - AC7: Each stored roof value records whether it came from the API or the homeowner, along with the API's imagery quality and date where available.
 - AC8: The energy step records electricity use and price, one or more heating sources, heat pump plans, electric car and battery interest. Invalid input shows a message next to the field.

@@ -48,6 +48,7 @@ SCREENS = [
     "roofs with one added",
     "edit face dialog",
     "add face dialog",
+    "change address dialog",
     "energy",
     "energy with errors",
     "contact",
@@ -108,11 +109,11 @@ def _walk(page: Page, url: str, check) -> None:
     page.get_by_role("option").first.wait_for()
     check("address with suggestions")
 
-    address.press("Enter")
-    page.get_by_role("button", name="Add this roof").wait_for()
+    page.get_by_role("button", name="Find my roof").click()
+    page.get_by_role("button", name="Add to your roofs").wait_for()
     check("roofs with a candidate")
 
-    page.get_by_role("button", name="Add this roof").click()
+    page.get_by_role("button", name="Add to your roofs").click()
     page.get_by_text("Your roofs (1)").wait_for()
     check("roofs with one added")
 
@@ -127,6 +128,12 @@ def _walk(page: Page, url: str, check) -> None:
     dialog.wait_for()
     check("add face dialog")
     page.keyboard.press("Escape")
+    dialog.wait_for(state="hidden")
+
+    page.get_by_role("button", name="Back").click()
+    dialog.wait_for()
+    check("change address dialog")
+    dialog.get_by_role("button", name="Cancel").click()
     dialog.wait_for(state="hidden")
 
     page.get_by_role("button", name="Continue to energy use").click()
@@ -163,7 +170,7 @@ def _walk(page: Page, url: str, check) -> None:
     page.get_by_text("your enquiry has been sent").wait_for()
     check("done")
 
-    page.get_by_role("button", name="Account manager").click()
+    page.goto(f"{url}/?view=manager")
     password = page.get_by_role("textbox", name="Password")
     password.wait_for()
     check("admin login")

@@ -8,10 +8,19 @@ from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 
-from roofsense.models import BuildingInsights, LatLng, RoofFace, SelectedRoof
-from roofsense.roofs import face_label, orientation_label, select_roof
+from roofsense.models import (
+    BuildingInsights,
+    LatLng,
+    RoofFace,
+    SelectedRoof,
+)
+from roofsense.roofs import (
+    face_label,
+    orientation_label,
+    suggested_roof,
+)
 
-CANDIDATE_COLOUR = "#f5b800"
+CANDIDATE = "candidate"  # face clicks on the suggested roof, not an added one
 # Distinct on satellite imagery; roof numbers on the map tell repeats apart.
 ROOF_COLOURS = [
     "#0ea5e9",  # sky
@@ -40,15 +49,20 @@ class Point(BaseModel):
         return LatLng(latitude=self.lat, longitude=self.lng)
 
 
-class FaceMarker(BaseModel):
-    """An arrow pointing downhill (or a dot for flat/unknown faces) with a label."""
+class FaceLabel(BaseModel):
+    """One roof face on the map: a label at its centre, with a small downhill
+    arrow if it has a direction. Google gives no face outlines, so no shapes."""
 
-    lat: float
+    lat: float  # the face's centre
     lng: float
-    rotation: float
+    rotation: float  # downhill direction for the arrow, 0 = north
     directional: bool
     label: str
     colour: str
+    excluded: bool  # switched off by the homeowner: drawn dashed, not counted
+    clickable: bool  # Google's faces can be switched on/off by clicking them
+    roof: str  # CANDIDATE or the roof's id, sent back when the face is clicked
+    index: int  # position in that roof's faces
 
 
 class Outline(BaseModel):
@@ -57,7 +71,7 @@ class Outline(BaseModel):
 
 
 class MapLayers(BaseModel):
-    markers: list[FaceMarker] = []
+    faces: list[FaceLabel] = []
     outlines: list[Outline] = []
     click: Point | None = None
 
@@ -73,8 +87,9 @@ def map_layers(
     roofs: list[SelectedRoof],
     candidate: BuildingInsights | None,
     click: LatLng | None,
+    candidate_excluded: set[int] | frozenset[int] = frozenset(),
 ) -> MapLayers:
-    """Everything the map draws: added roofs, the selected candidate, the click."""
+    """Everything the map draws: added roofs, the suggested roof, the click."""
     layers = MapLayers(click=Point.of(click) if click else None)
     for i, roof in enumerate(roofs):
         colour = roof_colour(i)
@@ -82,35 +97,41 @@ def map_layers(
             layers.outlines.append(
                 Outline(points=[Point.of(p) for p in roof.outline], colour=colour)
             )
-        layers.markers.extend(_markers(roof.faces, colour, number=i + 1))
+        layers.faces.extend(_labels(roof.faces, colour, roof.id, number=i + 1))
 
     already_added = candidate is not None and any(r.id == candidate.id for r in roofs)
     if candidate is not None and not already_added:
-        layers.markers.extend(_markers(select_roof(candidate).faces, CANDIDATE_COLOUR))
+        # In the colour it will get once added, so map and list match.
+        faces = suggested_roof(candidate, candidate_excluded).faces
+        layers.faces.extend(_labels(faces, roof_colour(len(roofs)), CANDIDATE))
     return layers
 
 
-def _markers(
-    faces: list[RoofFace], colour: str, number: int | None = None
-) -> list[FaceMarker]:
+def _labels(
+    faces: list[RoofFace], colour: str, roof: str, number: int | None = None
+) -> list[FaceLabel]:
     """number: the roof's number in the homeowner's list; None for the candidate."""
     prefix = f"{number} · " if number is not None else ""
-    markers = []
-    for face in faces:
+    labels = []
+    for index, face in enumerate(faces):
         if face.center is None:
-            continue
+            continue  # nowhere to draw it
         directional = orientation_label(face) not in ("flat", "unknown")
-        markers.append(
-            FaceMarker(
+        labels.append(
+            FaceLabel(
                 lat=face.center.latitude,
                 lng=face.center.longitude,
                 rotation=(face.azimuth_degrees or 0) if directional else 0,
                 directional=directional,
                 label=prefix + face_label(face),
                 colour=colour,
+                excluded=face.excluded,
+                clickable=face.original is not None,
+                roof=roof,
+                index=index,
             )
         )
-    return markers
+    return labels
 
 
 # --- Events from the browser -----------------------------------------------------
@@ -132,3 +153,18 @@ def parse_outline(value: Any) -> list[LatLng] | None:
         return [Point.model_validate(p).to_lat_lng() for p in value]
     except ValidationError:
         return None
+
+
+def parse_face_click(value: Any) -> tuple[str, int] | None:
+    """A click on a face (which roof, which face), or None if there was none."""
+    if not isinstance(value, dict):
+        return None
+    roof, index = value.get("roof"), value.get("index")
+    if (
+        isinstance(roof, str)
+        and isinstance(index, int)
+        and not isinstance(index, bool)
+        and index >= 0
+    ):
+        return roof, index
+    return None

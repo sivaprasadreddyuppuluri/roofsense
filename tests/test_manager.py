@@ -15,9 +15,11 @@ from roofsense.manager import (
     area_by_direction,
     delete_question,
     energy_rows,
+    escape_markdown,
     face_rows,
     filter_enquiries,
     google_maps_url,
+    mailto_url,
     notes_preview,
     password_matches,
     place_label,
@@ -311,3 +313,28 @@ def test_delete_question_names_the_enquiry_and_says_it_is_final(saved):
         "(Musterstraße 1, 12345 Musterstadt, Germany)? "
         "Its roofs, energy use and notes are deleted too. This can't be undone."
     )
+
+
+# --- Homeowner input shown to the account manager ------------------------------------
+
+
+def test_names_cannot_turn_into_links_or_formatting():
+    shown = escape_markdown("Kim [Click here](https://bad.example) *now*")
+
+    assert "[" not in shown.replace("\\[", "")  # every bracket is escaped
+    assert shown == r"Kim \[Click here\]\(https://bad\.example\) \*now\*"
+
+
+def test_ordinary_names_are_unchanged():
+    assert escape_markdown("Kim Muster") == "Kim Muster"
+
+
+def test_mailto_link_cannot_add_recipients_or_text():
+    url = mailto_url("a@b.de?cc=x@y.de&body=Hi")
+
+    assert url == "mailto:a@b.de%3Fcc%3Dx@y.de%26body%3DHi"
+    assert "?" not in url and "&" not in url
+
+
+def test_mailto_link_for_a_normal_address():
+    assert mailto_url("kim@example.com") == "mailto:kim@example.com"

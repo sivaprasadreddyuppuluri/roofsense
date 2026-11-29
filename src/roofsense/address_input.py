@@ -21,8 +21,8 @@ _ADDRESS_INPUT = component(
 
 
 class AddressEvents(BaseModel):
-    chosen: AddressSuggestion | None = None  # picked from the suggestions
-    submitted: str | None = None  # Enter pressed without picking a suggestion
+    query: str = ""  # the text in the field
+    chosen: AddressSuggestion | None = None  # the suggestion picked last, if any
 
 
 def current_query(key: str) -> str:
@@ -33,6 +33,7 @@ def current_query(key: str) -> str:
 def address_input(
     *,
     label: str,
+    label_visible: bool = True,
     placeholder: str,
     suggestions: list[AddressSuggestion],
     for_query: str,
@@ -42,6 +43,7 @@ def address_input(
         key=key,
         data={
             "label": label,
+            "label_visible": label_visible,
             "placeholder": placeholder,
             "query": current_query(key),
             "suggestions": [s.model_dump() for s in suggestions],
@@ -50,12 +52,11 @@ def address_input(
         default={"query": ""},
         on_query_change=lambda: None,
         on_chosen_change=lambda: None,
-        on_submitted_change=lambda: None,
     )
-    submitted = result.submitted
+    query = result.query
     return AddressEvents(
+        query=query if isinstance(query, str) else "",
         chosen=parse_chosen(result.chosen),
-        submitted=submitted if isinstance(submitted, str) else None,
     )
 
 

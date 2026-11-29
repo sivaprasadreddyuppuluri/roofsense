@@ -12,7 +12,11 @@ from pydantic import BaseModel
 
 from roofsense.models import BuildingInsights, LatLng, RoofFace, SelectedRoof
 from roofsense.onboarding import EARTH_RADIUS_M, distance_m
-from roofsense.roofs import FLAT_ROOF_MAX_PITCH_DEGREES, FaceValidationError
+from roofsense.roofs import (
+    FLAT_ROOF_MAX_PITCH_DEGREES,
+    FaceValidationError,
+    included_faces,
+)
 
 MIN_OUTLINE_AREA_M2 = 1
 DRAWN_ID_PREFIX = "drawn/"
@@ -258,7 +262,7 @@ def pitch_prefill(
     middle = _middle(outline)
     sources: list[tuple[float, float, PitchSource, int | None]] = []
     for i, roof in enumerate(roofs):
-        faces = [(f.pitch_degrees, f.area_m2, f.center) for f in roof.faces]
+        faces = [(f.pitch_degrees, f.area_m2, f.center) for f in included_faces(roof)]
         if found := _distance_and_pitch(middle, faces):
             sources.append((*found, PitchSource.NEARBY_ROOF, i))
     if candidate is not None and not any(r.id == candidate.id for r in roofs):

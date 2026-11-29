@@ -13,9 +13,11 @@ from roofsense.manager import (
     area_by_direction,
     delete_question,
     energy_rows,
+    escape_markdown,
     face_rows,
     filter_enquiries,
     google_maps_url,
+    mailto_url,
     notes_preview,
     password_matches,
     place_label,
@@ -166,7 +168,10 @@ def _save_status(engine: Engine, enquiry_id: int, key: str) -> None:
 
 @st.dialog("Notes", width="medium")
 def _notes_dialog(engine: Engine, enquiry: SavedSubmission) -> None:
-    st.caption(f"Internal notes about {enquiry.name}. Homeowners never see them.")
+    st.caption(
+        f"Internal notes about {escape_markdown(enquiry.name)}. "
+        "Homeowners never see them."
+    )
     notes = st.text_area(
         "Notes",
         value=enquiry.notes,
@@ -199,7 +204,7 @@ def _delete_dialog(engine: Engine, enquiry: SavedSubmission) -> None:
             return
         st.session_state[MESSAGE_KEY] = (
             "success",
-            f"Enquiry from {enquiry.name} deleted.",
+            f"Enquiry from {escape_markdown(enquiry.name)} deleted.",
         )
         # Forget the list selection (its row would now be someone else's enquiry)
         # and this enquiry's widget state (in case a database reuses its id).
@@ -213,7 +218,7 @@ def _delete_dialog(engine: Engine, enquiry: SavedSubmission) -> None:
 def _show_enquiry(engine: Engine, enquiry: SavedSubmission) -> None:
     with st.container(border=True):
         name_col, status_col = st.columns([3, 2], vertical_alignment="center")
-        name_col.subheader(enquiry.name)
+        name_col.subheader(escape_markdown(enquiry.name))
         status_key = f"status_{enquiry.id}"
         status_col.selectbox(
             "Status",
@@ -226,14 +231,14 @@ def _show_enquiry(engine: Engine, enquiry: SavedSubmission) -> None:
             args=(engine, enquiry.id, status_key),
         )
         st.markdown(
-            f":material/location_on: {enquiry.address}  \n"
-            f":material/mail: {enquiry.email}  \n"
+            f":material/location_on: {escape_markdown(enquiry.address)}  \n"
+            f":material/mail: {escape_markdown(enquiry.email)}  \n"
             f":gray[:material/schedule: Received {received_label(enquiry.created_at)}]"
         )
         with st.container(horizontal=True):
             st.link_button(
                 "Email",
-                f"mailto:{enquiry.email}",
+                mailto_url(enquiry.email),
                 icon=":material/mail:",
                 type="primary",
             )

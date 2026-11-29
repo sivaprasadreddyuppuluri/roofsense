@@ -38,6 +38,17 @@ def orientation_label(face: Face) -> str:
     return compass_direction(face.azimuth_degrees)
 
 
+DIRECTIONS = list(_COMPASS)  # what a homeowner picks, instead of typing degrees
+
+
+def azimuth_for_direction(direction: str, *, current: float | None) -> float:
+    """Degrees for a picked direction: the exact current value if it's still that
+    direction (e.g. Google's 251° stays 251° for W), else the direction's centre."""
+    if current is not None and compass_direction(current) == direction:
+        return current
+    return _COMPASS.index(direction) * 45.0
+
+
 def compass_direction(azimuth: float) -> str:
     """8-point compass direction, e.g. 260 -> "W"."""
     # Each direction covers 45°, centred on it: N is 337.5° up to (not incl.) 22.5°.
@@ -52,17 +63,23 @@ def face_label(face: Face) -> str:
     return f"{direction} {face.pitch_degrees:.0f}°"
 
 
-def face_action_label(action: str, roof_no: int, face_no: int, face: Face) -> str:
-    """Accessible name for an icon-only face button, e.g. "Edit roof 1, face 2 (S 35°)".
+def face_action_label(action: str, roof_name: str, face_no: int, face: Face) -> str:
+    """Accessible name for a face's button or switch, e.g. "Edit roof 1, face 2 (S 35°)"
+    or "Include suggested roof, face 1 (S 35°)".
 
-    Says what the button does and which face, so a screen reader doesn't announce
-    the same "edit" on every row. roof_no and face_no are 1-based, as shown.
+    Says what it does and to which face, so a screen reader doesn't announce the
+    same "edit" on every row. face_no is 1-based, as shown.
     """
-    return f"{action} roof {roof_no}, face {face_no} ({face_label(face)})"
+    return f"{action} {roof_name}, face {face_no} ({face_label(face)})"
 
 
 def continue_hint(roofs: list[SelectedRoof], *, map_failed: bool) -> str:
     """Why "Continue" is disabled and what to do, shown as text under the button."""
+    if any(f.excluded for roof in roofs for f in roof.faces):
+        return (
+            "All your roof faces are switched off. Switch one back on, or add a "
+            "roof face, to continue."
+        )
     if roofs:
         return (
             "Your roofs have no faces. Add a roof face, or another roof, to continue."
@@ -72,20 +89,7 @@ def continue_hint(roofs: list[SelectedRoof], *, map_failed: bool) -> str:
             "Add at least one roof to continue: use “Add a roof by hand” above, "
             "then add its faces."
         )
-    return (
-        "Add at least one roof to continue: click your roof on the map, or draw it "
-        "yourself (see the steps above)."
-    )
-
-
-def roof_summary(roof: SelectedRoof) -> str:
-    """One line describing a roof, e.g. "2 faces: W 18°, E 20° · 42 m²"."""
-    if not roof.faces:
-        return "No roof faces"
-    count = len(roof.faces)
-    labels = ", ".join(face_label(f) for f in roof.faces)
-    area = sum(f.area_m2 for f in roof.faces)
-    return f"{count} {'face' if count == 1 else 'faces'}: {labels} · {area:.0f} m²"
+    return "Add at least one roof to continue: click your roof on the map, or draw it yourself."
 
 
 # --- Selection -------------------------------------------------------------------
@@ -107,12 +111,48 @@ def select_roof(building: BuildingInsights) -> SelectedRoof:
 
 
 def add_roof(
-    roofs: list[SelectedRoof], building: BuildingInsights
+    roofs: list[SelectedRoof],
+    building: BuildingInsights,
+    excluded: set[int] | frozenset[int] = frozenset(),
 ) -> list[SelectedRoof]:
-    """Add a roof unless that building is already selected (avoids double-counting area)."""
+    """Add a roof unless that building is already selected (avoids double-counting area).
+
+    excluded: faces the homeowner switched off on the suggested roof; they're left
+    out of the added roof altogether.
+    """
     if any(r.id == building.id for r in roofs):
         return roofs
-    return [*roofs, select_roof(building)]
+    roof = select_roof(building)
+    faces = [f for i, f in enumerate(roof.faces) if i not in excluded]
+    return [*roofs, roof.model_copy(update={"faces": faces})]
+
+
+def suggested_roof(
+    building: BuildingInsights, excluded: set[int] | frozenset[int] = frozenset()
+) -> SelectedRoof:
+    """The suggested roof as shown before adding: every face, in Google's order,
+    with the ones switched off marked (add_roof then leaves those out)."""
+    roof = select_roof(building)
+    faces = [
+        f.model_copy(update={"excluded": i in excluded})
+        for i, f in enumerate(roof.faces)
+    ]
+    return roof.model_copy(update={"faces": faces})
+
+
+def included_faces(roof: SelectedRoof) -> list[RoofFace]:
+    """The faces that count: all but the Google faces the homeowner excluded."""
+    return [f for f in roof.faces if not f.excluded]
+
+
+def toggle_face(roof: SelectedRoof, index: int) -> SelectedRoof:
+    """Exclude one of Google's faces, or include it again. Own faces are deleted."""
+    face = roof.faces[index]
+    if face.original is None:
+        raise ValueError("Faces the homeowner added are deleted, not excluded.")
+    faces = list(roof.faces)
+    faces[index] = face.model_copy(update={"excluded": not face.excluded})
+    return roof.model_copy(update={"faces": faces})
 
 
 def remove_roof(roofs: list[SelectedRoof], building_id: str) -> list[SelectedRoof]:
@@ -127,17 +167,22 @@ def remove_roofs_at(
 
 
 def roofs_to_submit(roofs: list[SelectedRoof]) -> list[SelectedRoof]:
-    """The roofs to save: those with faces (an empty roof has nothing to quote on)."""
-    return [roof for roof in roofs if roof.faces]
+    """The roofs to save, with their included faces only (excluded ones aren't
+    sent); roofs left without faces are dropped (nothing to quote on)."""
+    submitted = []
+    for roof in roofs:
+        if faces := included_faces(roof):
+            submitted.append(roof.model_copy(update={"faces": faces}))
+    return submitted
 
 
 def can_continue(roofs: list[SelectedRoof]) -> bool:
-    """At least one roof face to quote on before the homeowner moves on."""
-    return any(roof.faces for roof in roofs)
+    """At least one included roof face to quote on before the homeowner moves on."""
+    return any(included_faces(roof) for roof in roofs)
 
 
 def total_area_m2(roofs: list[SelectedRoof]) -> float:
-    return sum(f.area_m2 for r in roofs for f in r.faces)
+    return sum(f.area_m2 for r in roofs for f in included_faces(r))
 
 
 # --- Editing ---------------------------------------------------------------------

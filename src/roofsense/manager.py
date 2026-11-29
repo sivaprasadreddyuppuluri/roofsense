@@ -6,7 +6,7 @@ No Streamlit code here, so every label and number can be unit tested.
 import hmac
 from datetime import datetime
 from enum import StrEnum
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from zoneinfo import ZoneInfo
 
 from roofsense.energy import EnergyProfile
@@ -240,3 +240,21 @@ def delete_question(enquiry: SavedSubmission) -> str:
         f"Delete the enquiry from {enquiry.name} ({enquiry.address})? "
         "Its roofs, energy use and notes are deleted too. This can't be undone."
     )
+
+
+# --- Homeowner input shown to the account manager ------------------------------------
+
+# Characters Streamlit's markdown gives a meaning ($ for maths, | for tables, ...).
+_MARKDOWN_SPECIAL = set("\\`*_{}[]()#+-.!|<>~$")
+
+
+def escape_markdown(text: str) -> str:
+    """Homeowner text (name, address) shown as plain text in markdown: a name like
+    "[Click here](https://...)" mustn't become a link in front of the account manager."""
+    return "".join(f"\\{c}" if c in _MARKDOWN_SPECIAL else c for c in text)
+
+
+def mailto_url(email: str) -> str:
+    """A mailto: link to exactly this address. Our email check allows "?" and "&",
+    which would otherwise add recipients or text (mailto:a@b.de?cc=...)."""
+    return "mailto:" + quote(email, safe="@")

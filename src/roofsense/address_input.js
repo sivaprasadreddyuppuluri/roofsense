@@ -4,18 +4,23 @@
 // The browser only handles typing and highlighting. Suggestions come from
 // Python (server key), so the Google key never reaches the browser.
 //
-// JS -> Python:
-//   state   "query":     the text, sent after a short pause in typing
-//   trigger "chosen":    {place_id, text} - the homeowner picked a suggestion
-//   trigger "submitted": the text - Enter without a highlighted suggestion
-// Python -> JS (data): label, placeholder, query (initial text), suggestions and
-//   for_query (the text they were found for, so stale lists can be ignored).
+// JS -> Python (state only: nothing here starts a lookup - the button does):
+//   "query":  the text, sent after a short pause in typing and when leaving the field
+//   "chosen": {place_id, text} - the suggestion picked last (fills the field; the
+//             homeowner may still add a house number before pressing the button)
+// Python -> JS (data): label, label_visible, placeholder, query (initial text),
+//   suggestions and for_query (the text they were found for, so stale lists can be
+//   ignored).
 
 const DEBOUNCE_MS = 300
+const CLOSE_DELAY_MS = 150
 
 const CSS = `
 .rs-address { font-family: inherit; color: var(--st-text-color); }
 .rs-address label { display: block; font-size: 0.875rem; margin-bottom: 0.25rem; }
+/* Hidden label: not shown, but still the field's name for screen readers. */
+.rs-address label.rs-hidden { position: absolute; width: 1px; height: 1px;
+  margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .rs-address input {
   box-sizing: border-box; width: 100%; height: 2.5rem; padding: 0 0.75rem;
   font: inherit; color: inherit; background: var(--st-secondary-background-color);
@@ -65,15 +70,18 @@ function build(parentElement, data) {
     open: false,
     timer: null,
   }
-  root.querySelector("label").textContent = data.label
+  const label = root.querySelector("label")
+  label.textContent = data.label
+  label.classList.toggle("rs-hidden", data.label_visible === false)
   ui.input.placeholder = data.placeholder
   ui.input.value = data.query || ""
+  ui.sent = ui.input.value // what Python already has
 
   ui.input.oninput = () => {
     ui.open = true
     ui.active = -1
     clearTimeout(ui.timer)
-    ui.timer = setTimeout(() => ui.setStateValue("query", ui.input.value), DEBOUNCE_MS)
+    ui.timer = setTimeout(() => sendQuery(ui), DEBOUNCE_MS)
     render(ui)
   }
   ui.input.onkeydown = (e) => onKey(ui, e)
@@ -82,10 +90,26 @@ function build(parentElement, data) {
     render(ui)
   }
   ui.input.onblur = () => {
-    ui.open = false
-    render(ui)
+    // Leaving the field (e.g. for the button): send text typed in the last moment.
+    clearTimeout(ui.timer)
+    sendQuery(ui)
+    // Close the list a moment later: closing it at once moves the button below it
+    // up while the mouse is still down on it, and the click would be lost.
+    setTimeout(() => {
+      if (ui.root.getRootNode().activeElement === ui.input) return // focus came back
+      ui.open = false
+      render(ui)
+    }, CLOSE_DELAY_MS)
   }
   return ui
+}
+
+// Send the text to Python - only if it changed: every send reruns the page, and a
+// rerun while the homeowner clicks "Find my roof" would swallow that click.
+function sendQuery(ui) {
+  if (ui.input.value === ui.sent) return
+  ui.sent = ui.input.value
+  ui.setStateValue("query", ui.input.value)
 }
 
 function onKey(ui, e) {
@@ -99,14 +123,9 @@ function onKey(ui, e) {
     ui.open = true
     ui.active = ui.active <= 0 ? n - 1 : ui.active - 1
   } else if (e.key === "Enter") {
+    // Enter picks the highlighted suggestion; it never looks the address up.
     e.preventDefault()
-    if (ui.open && ui.active >= 0) {
-      choose(ui, ui.active)
-    } else {
-      clearTimeout(ui.timer)
-      ui.setStateValue("query", ui.input.value)
-      ui.setTriggerValue("submitted", ui.input.value)
-    }
+    if (ui.open && ui.active >= 0) choose(ui, ui.active)
     return
   } else if (e.key === "Escape") {
     ui.open = false
@@ -125,8 +144,9 @@ function choose(ui, index) {
   ui.open = false
   ui.active = -1
   render(ui)
+  ui.sent = s.text
   ui.setStateValue("query", s.text)
-  ui.setTriggerValue("chosen", { place_id: s.place_id, text: s.text })
+  ui.setStateValue("chosen", { place_id: s.place_id, text: s.text })
 }
 
 // Rebuild the options - only when the suggestions change.

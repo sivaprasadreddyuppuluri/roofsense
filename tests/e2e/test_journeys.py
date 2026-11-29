@@ -47,7 +47,7 @@ def _homeowner_text_is_free_of_money_figures(page: Page) -> None:
 
 
 def test_homeowner_journey_reaches_the_account_manager(
-    page: Page, app_database_url: str
+    page: Page, app_url: str, app_database_url: str
 ) -> None:
     name = f"Erika Journey {uuid4().hex[:6]}"  # fictional, unique per run
     email = f"{uuid4().hex[:8]}@example.com"
@@ -57,11 +57,15 @@ def test_homeowner_journey_reaches_the_account_manager(
     address.press_sequentially("Musterstr")
     suggestion = page.get_by_role("option").first
     suggestion.wait_for()
-    suggestion.click()
+    suggestion.click()  # fills the field
+    page.get_by_role("button", name="Find my roof").click()
 
     # AC3: the building's roof faces, pre-filled from the Solar API.
-    expect(page.get_by_text("2 faces: S 35°, N 35°")).to_be_visible()
-    page.get_by_role("button", name="Add this roof").click()
+    for face in ("face 1 (S 35°)", "face 2 (N 35°)"):  # in the suggestion's table
+        expect(
+            page.get_by_role("switch", name=f"Include suggested roof, {face}")
+        ).to_be_checked()
+    page.get_by_role("button", name="Add to your roofs").click()
     page.get_by_text("Your roofs (1)").wait_for()
     _homeowner_text_is_free_of_money_figures(page)
 
@@ -122,7 +126,7 @@ def test_homeowner_journey_reaches_the_account_manager(
     assert (saved.energy.annual_kwh, saved.energy.price_ct_per_kwh) == (3500, 35)
 
     # AC11: the account manager's structured summary.
-    page.get_by_role("button", name="Account manager").click()
+    page.goto(f"{app_url}/?view=manager")
     password = page.get_by_role("textbox", name="Password")
     password.fill(ADMIN_PASSWORD)
     password.press("Enter")
@@ -141,12 +145,14 @@ def test_address_outside_germany_is_not_supported(page: Page) -> None:
     """AC2: a clear message, and the flow doesn't continue."""
     address = page.get_by_role("combobox", name="Your address")
     address.press_sequentially("Mustergasse 1, 1010 Wien")
-    address.press("Escape")  # close the suggestions, submit the typed text
-    address.press("Enter")
+    address.press("Escape")  # close the suggestions
+    page.get_by_role("button", name="Find my roof").click()
     _idle(page)
 
     expect(page.get_by_text("supports addresses in Germany only")).to_be_visible()
-    expect(page.get_by_text("Select every roof")).to_have_count(0)  # no roof step
+    expect(page.get_by_text("Select roofs that belong to you")).to_have_count(
+        0
+    )  # no roof step
 
 
 def test_google_error_gives_a_plain_message_with_a_next_step(page: Page) -> None:
@@ -154,7 +160,7 @@ def test_google_error_gives_a_plain_message_with_a_next_step(page: Page) -> None
     address = page.get_by_role("combobox", name="Your address")
     address.press_sequentially("Störungsweg 1, 12345 Musterstadt")
     address.press("Escape")
-    address.press("Enter")
+    page.get_by_role("button", name="Find my roof").click()
     _idle(page)
 
     message = page.get_by_text("couldn't look up your address right now")
@@ -162,7 +168,9 @@ def test_google_error_gives_a_plain_message_with_a_next_step(page: Page) -> None
     expect(message).to_contain_text("try again later")
     expect(page.locator("main")).not_to_contain_text("HTTP 503")
     expect(page.get_by_text("Traceback")).to_have_count(0)
-    expect(page.get_by_text("Select every roof")).to_have_count(0)  # no roof step
+    expect(page.get_by_text("Select roofs that belong to you")).to_have_count(
+        0
+    )  # no roof step
 
 
 def test_roof_lookup_error_gives_a_plain_message_with_a_next_step(page: Page) -> None:
@@ -170,11 +178,81 @@ def test_roof_lookup_error_gives_a_plain_message_with_a_next_step(page: Page) ->
     address = page.get_by_role("combobox", name="Your address")
     address.press_sequentially("Dachstörung 1, 12345 Musterstadt")
     address.press("Escape")
-    address.press("Enter")
-    page.get_by_text("Select every roof").wait_for()
+    page.get_by_role("button", name="Find my roof").click()
+    page.get_by_text("Select roofs that belong to you").wait_for()
     _idle(page)
 
     message = page.get_by_text("couldn't look up the roof right now")
     expect(message).to_be_visible()
     expect(message).to_contain_text("try again later")
     expect(page.locator("main")).not_to_contain_text("HTTP 503")
+
+
+def test_homeowners_see_no_developer_controls_and_little_empty_space(
+    page: Page,
+) -> None:
+    # Streamlit's "Deploy" button and menu are for developers, not homeowners.
+    expect(page.get_by_role("button", name="Deploy")).to_have_count(0)
+    expect(page.get_by_role("button", name="Main menu")).to_have_count(0)
+    # The title starts near the top, so each step's controls fit a laptop screen.
+    title = page.get_by_role("heading", name="RoofSense").bounding_box()
+    assert title and title["y"] < 80, title
+
+
+def test_address_step_says_what_happens_and_why_the_address_is_needed(
+    page: Page,
+) -> None:
+    expect(page.get_by_text("Your address is used to find your roof")).to_be_visible()
+
+
+def test_suggestions_and_enter_only_fill_the_field_the_button_looks_it_up(
+    page: Page,
+) -> None:
+    address = page.get_by_role("combobox", name="Your address")  # label kept, hidden
+    address.press_sequentially("Musterstr")
+    page.get_by_role("option").first.click()
+    _idle(page)
+
+    # Picked, not submitted: the homeowner may still add a house number.
+    expect(page.get_by_text("Select roofs that belong to you")).to_have_count(0)
+    picked = address.input_value()
+    assert picked.startswith("Musterstr")
+    address.press("End")
+    address.press_sequentially(" 1")
+    address.press("Enter")
+    _idle(page)
+    expect(page.get_by_text("Select roofs that belong to you")).to_have_count(
+        0
+    )  # Enter: nothing
+
+    page.get_by_role("button", name="Find my roof").click()
+    expect(page.get_by_text("Select roofs that belong to you")).to_be_visible()
+
+
+def test_no_press_enter_hints_while_typing(page: Page) -> None:
+    # Values are taken when leaving a field; Streamlit's hint is just noise.
+    address = page.get_by_role("combobox", name="Your address")
+    address.press_sequentially("Musterstr")
+    page.get_by_role("option").first.wait_for()
+    page.get_by_role("button", name="Find my roof").click()
+    page.get_by_role("button", name="Add to your roofs").click()
+    page.get_by_role("button", name="Continue to energy use").click()
+    people = page.get_by_role("spinbutton", name="People in your household")
+    people.fill("3")
+    people.press("Tab")
+    page.get_by_role("button", name="Gas").click()
+    _idle(page)
+    for group, answer in (
+        ("Planning to switch to a heat pump?", "No"),
+        ("Do you have an electric car?", "No"),
+        ("Interested in a home battery?", "No"),
+    ):
+        page.get_by_role("radiogroup", name=group).get_by_text(
+            answer, exact=True
+        ).click()
+        _idle(page)
+    page.get_by_role("button", name="Continue", exact=True).click()
+    name = page.get_by_role("textbox", name="Your name")
+    name.press_sequentially("Erika")  # typing, not yet left the field
+
+    expect(page.get_by_test_id("InputInstructions")).to_be_hidden()

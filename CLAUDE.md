@@ -81,6 +81,8 @@ Tests in `tests/` mock all HTTP (`httpx.MockTransport`) and load fictional API r
 
 - Google's Solar and Geocoding APIs have many surprises (closest building can be the neighbour's shed, BASE quality always 404s, Geocoding errors come back as HTTP 200). Read `docs/api-findings.md` before changing the Google clients or the roof lookup.
 - The browser key only works on the addresses it's restricted to (`http://localhost:8501/*` locally). On any other port Google rejects it (`RefererNotAllowedMapError` in the browser console) and the roof step switches to "Add a roof by hand". Browser tests always see that fallback, because they block the map script.
+- After changing a module other than `app.py` (or `.streamlit/config.toml`, or a component's `.js`), restart the app: a running Streamlit keeps the old module loaded and shows an ImportError or old behaviour.
+- Number fields are formatted by the browser/OS region (`21,8` on a German system); the app's own text uses English format.
 - Streamlit fades captions with `opacity: .6` on top of their colour; the app's CSS resets it so the contrast holds.
 - Streamlit names icon-only buttons after their icon ("edit icon"); `help=` is only a tooltip, not the accessible name. Give such buttons a real label (e.g. `face_action_label`) and hide it visually with the CSS in `app.py`; the accessibility test fails on any button named "… icon" or with no letters (an emoji).
 - Streamlit serves `static/` from next to the *main script*, so tests must run the real `app.py` (hence the `sitecustomize` trick, not a wrapper script) or the bundled font 404s.

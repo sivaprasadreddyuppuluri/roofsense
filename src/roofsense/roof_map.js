@@ -5,6 +5,7 @@
 // JS -> Python (triggers, one run each):
 //   "click":   {lat, lng}       - the homeowner clicked the map (not while drawing)
 //   "outline": [{lat, lng}, ...] - the homeowner finished drawing a roof outline
+//   "face":    {roof, index}     - the homeowner clicked one of Google's faces
 // JS -> Python (state, kept across runs):
 //   "failed":  true             - the map couldn't load (script blocked or key rejected)
 //
@@ -64,22 +65,42 @@ function makeHtmlMarkerClass() {
   }
 }
 
-function faceMarkerElement(m) {
+// Labels move this far out along their face's slope, so the labels of opposite
+// faces on a small roof (e.g. W and E) don't sit on top of each other.
+const LABEL_OFFSET_PX = 14
+
+// A face's label, e.g. "↑ 1 · S 35°" with the arrow turned to point downhill.
+// Google's faces are switched on or off by clicking their label; a switched-off
+// face keeps a faded, dashed label so it can be clicked back on.
+function faceLabelElement(f, onClick) {
+  const angle = (f.rotation * Math.PI) / 180 // 0 = north (up), 90 = east (right)
+  const dx = f.directional ? Math.sin(angle) * LABEL_OFFSET_PX : 0
+  const dy = f.directional ? -Math.cos(angle) * LABEL_OFFSET_PX : 0
   const el = document.createElement("div")
+  el.className = "rs-face-label"
   el.style.cssText =
-    "transform:translate(-50%,-50%);display:flex;flex-direction:column;" +
-    "align-items:center;pointer-events:none;"
-  const symbol = document.createElement("div")
-  symbol.textContent = m.directional ? "⬆" : "●"
-  symbol.style.cssText =
-    `transform:rotate(${m.rotation}deg);font-size:22px;line-height:22px;` +
-    `color:${m.colour};text-shadow:0 0 3px #000,0 0 3px #000;`
-  const label = document.createElement("div")
-  label.textContent = m.label
-  label.style.cssText =
-    "background:rgba(0,0,0,.7);color:#fff;font:600 11px sans-serif;" +
-    `padding:1px 5px;border-radius:3px;white-space:nowrap;border:1px solid ${m.colour};`
-  el.append(symbol, label)
+    `transform:translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px));` +
+    "display:flex;align-items:center;gap:3px;font:600 11px sans-serif;" +
+    "padding:1px 5px;border-radius:3px;white-space:nowrap;" +
+    (f.excluded
+      ? `background:rgba(0,0,0,.45);color:#e5e7eb;border:1px dashed ${f.colour};`
+      : `background:rgba(0,0,0,.72);color:#fff;border:1px solid ${f.colour};`) +
+    (onClick ? "cursor:pointer;" : "pointer-events:none;")
+  if (onClick) {
+    el.title = f.excluded ? "Click to include this face" : "Click to exclude this face"
+    el.addEventListener("click", (e) => {
+      e.stopPropagation()
+      onClick()
+    })
+  }
+  if (f.directional) {
+    const arrow = document.createElement("span")
+    arrow.textContent = "↑"
+    arrow.setAttribute("aria-hidden", "true")
+    arrow.style.cssText = `display:inline-block;transform:rotate(${f.rotation}deg);`
+    el.append(arrow)
+  }
+  el.append(document.createTextNode(f.label))
   return el
 }
 
@@ -136,6 +157,7 @@ async function createMap(el, data) {
   })
 
   const ctx = { map, HtmlMarker, Polygon, Polyline, overlays: [], drawing: null }
+  ctx.setTriggerValue = setTriggerValue // faces report clicks through this
 
   // --- Drawing a roof outline -------------------------------------------------
   const drawButton = controlButton(PENTAGON_SVG, "Draw a missing roof")
@@ -171,6 +193,7 @@ async function createMap(el, data) {
     d.rubberBand.setMap(null)
     d.cornerMarkers.forEach((m) => m.setMap(null))
     ctx.drawing = null
+    el.classList.remove("rs-drawing")
     updateDrawingUi()
   }
 
@@ -190,9 +213,11 @@ async function createMap(el, data) {
       shape: new Polygon({ ...style, fillColor: "#ffffff", fillOpacity: 0.2, map }),
       rubberBand: new Polyline({ ...style, strokeOpacity: 0.7, map }),
     }
+    el.classList.add("rs-drawing") // face labels let clicks and moves through
     updateDrawingUi()
   }
 
+  ctx.addCorner = (latLng) => addCorner(latLng) // clicks on faces while drawing
   function addCorner(latLng) {
     const d = ctx.drawing
     const isFirst = d.corners.length === 0
@@ -219,11 +244,12 @@ async function createMap(el, data) {
     if (e.key === "Escape") stopDrawing()
   })
 
-  map.addListener("mousemove", (e) => {
+  ctx.moveRubberBand = (latLng) => {
     const d = ctx.drawing
     if (!d || d.corners.length === 0) return
-    d.rubberBand.setPath([d.corners[d.corners.length - 1], e.latLng])
-  })
+    d.rubberBand.setPath([d.corners[d.corners.length - 1], latLng])
+  }
+  map.addListener("mousemove", (e) => ctx.moveRubberBand(e.latLng))
 
   map.addListener("click", (e) => {
     if (ctx.drawing) {
@@ -254,10 +280,21 @@ function renderLayers(ctx, data) {
       })
     )
   }
-  for (const m of layers.markers) {
-    const marker = new ctx.HtmlMarker({ lat: m.lat, lng: m.lng }, faceMarkerElement(m))
-    marker.setMap(ctx.map)
-    ctx.overlays.push(marker)
+  for (const f of layers.faces) {
+    // Clicking one of Google's faces switches it on or off - or, while drawing,
+    // adds a corner there, so labels don't get in the way of drawing.
+    // While drawing, labels let clicks through (see DRAWING_CSS), so a corner
+    // lands exactly where the homeowner clicked, not at the face's centre.
+    const onClick = f.clickable
+      ? () => ctx.setTriggerValue("face", { roof: f.roof, index: f.index })
+      : null
+    const label = new ctx.HtmlMarker(
+      { lat: f.lat, lng: f.lng },
+      faceLabelElement(f, onClick),
+      Boolean(onClick)
+    )
+    label.setMap(ctx.map)
+    ctx.overlays.push(label)
   }
   if (layers.click) {
     const dot = new ctx.HtmlMarker(layers.click, clickDotElement())
@@ -275,6 +312,16 @@ window.gm_authFailure = () => {
   )
   window.__roofsenseAuthFailed = true
   window.__roofsenseFail?.()
+}
+
+// While drawing, face labels must not catch the mouse: clicks become corners at
+// the click position, and the rubber band keeps following the cursor.
+const DRAWING_CSS = ".rs-drawing .rs-face-label { pointer-events: none !important; }"
+if (!document.getElementById("rs-drawing-css")) {
+  const style = document.createElement("style")
+  style.id = "rs-drawing-css"
+  style.textContent = DRAWING_CSS
+  document.head.append(style)
 }
 
 export default async function (component) {

@@ -45,8 +45,10 @@ def roof_step(app_url: str) -> Iterator[Page]:
         page.keyboard.type("Musterstr")
         page.get_by_role("option").first.wait_for()
         page.keyboard.press("ArrowDown")  # pick the first suggestion
+        page.keyboard.press("Enter")  # fills the field
+        page.keyboard.press("Tab")  # to "Find my roof"
         page.keyboard.press("Enter")
-        page.get_by_role("button", name="Add this roof").focus()
+        page.get_by_role("button", name="Add to your roofs").focus()
         page.keyboard.press("Enter")
         page.get_by_text("Your roofs (1)").wait_for()
         page.wait_for_function(STREAMLIT_IDLE)
@@ -56,7 +58,9 @@ def roof_step(app_url: str) -> Iterator[Page]:
 
 def _tab_stops(page: Page, until: str, limit: int = 40) -> list[dict]:
     """Tab from the top of the page until `until` is focused."""
+    page.wait_for_function(STREAMLIT_IDLE)  # a redraw mid-walk would reset focus
     page.get_by_role("heading", name="RoofSense").click()
+    page.wait_for_function(STREAMLIT_IDLE)
     stops = []
     for _ in range(limit):
         page.keyboard.press("Tab")
@@ -85,13 +89,13 @@ def test_roof_step_tab_order_and_visible_focus(roof_step: Page) -> None:
     _assert_good_stops(
         stops,
         [
-            "Change address",
+            "Back",
             "Add a roof by hand",
-            "Remove roof",
+            "Remove roof 1",
+            "Include roof 1, face 1 (S 35°)",
             "Edit roof 1, face 1 (S 35°)",
-            "Delete roof 1, face 1 (S 35°)",
+            "Include roof 1, face 2 (N 35°)",
             "Edit roof 1, face 2 (N 35°)",
-            "Delete roof 1, face 2 (N 35°)",
             "Add a roof face",
             "Continue to energy use",
         ],
@@ -115,6 +119,7 @@ def test_face_dialog_takes_focus_and_closes_with_escape(roof_step: Page) -> None
 
 
 def test_energy_step_can_be_completed_with_the_keyboard(roof_step: Page) -> None:
+    roof_step.wait_for_function(STREAMLIT_IDLE)  # Enter on a button mid-redraw is lost
     roof_step.get_by_role("button", name="Continue to energy use").focus()
     roof_step.keyboard.press("Enter")
     roof_step.get_by_text("Your energy use today").wait_for()

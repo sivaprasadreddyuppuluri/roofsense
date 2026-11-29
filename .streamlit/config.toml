@@ -29,3 +29,7 @@ enableStaticServing = true
 # Streamlit sends usage statistics from the visitor's browser by default
 # (data.streamlit.io). The brief rules out tracking, so it stays off.
 gatherUsageStats = false
+
+[client]
+# Homeowners don't need Streamlit's developer controls ("Deploy", the main menu).
+toolbarMode = "minimal"
