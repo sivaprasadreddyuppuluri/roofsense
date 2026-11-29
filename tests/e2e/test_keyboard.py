@@ -56,9 +56,24 @@ def roof_step(app_url: str) -> Iterator[Page]:
         browser.close()
 
 
-def _tab_stops(page: Page, until: str, limit: int = 40) -> list[dict]:
-    """Tab from the top of the page until `until` is focused."""
+def _tab_stops(page: Page, until: str, first: str, limit: int = 40) -> list[dict]:
+    """Tab from the top of the page until `until` is focused.
+
+    If `first` (the first control expected) isn't on the way, the walk started
+    lower down: on a slow machine Streamlit can redraw the page right after a
+    step change, which drops the starting point. Then settle and walk once more;
+    a real problem (wrong order, missing control) still fails the second walk.
+    """
+    for attempt in range(2):
+        stops = _walk_tabs(page, until, limit, settle_ms=300 + 1200 * attempt)
+        if any(s["name"] == first for s in stops):
+            break
+    return stops
+
+
+def _walk_tabs(page: Page, until: str, limit: int, settle_ms: int) -> list[dict]:
     page.wait_for_function(STREAMLIT_IDLE)  # a redraw mid-walk would reset focus
+    page.wait_for_timeout(settle_ms)
     page.get_by_role("heading", name="RoofSense").click()
     page.wait_for_function(STREAMLIT_IDLE)
     stops = []
@@ -85,7 +100,7 @@ def _assert_good_stops(stops: list[dict], expected_in_order: list[str]) -> None:
 
 
 def test_roof_step_tab_order_and_visible_focus(roof_step: Page) -> None:
-    stops = _tab_stops(roof_step, until="Continue to energy use")
+    stops = _tab_stops(roof_step, until="Continue to energy use", first="Back")
     _assert_good_stops(
         stops,
         [
@@ -125,7 +140,7 @@ def test_energy_step_can_be_completed_with_the_keyboard(roof_step: Page) -> None
     roof_step.get_by_text("Your energy use today").wait_for()
     roof_step.wait_for_function(STREAMLIT_IDLE)
 
-    stops = _tab_stops(roof_step, until="Continue")
+    stops = _tab_stops(roof_step, until="Continue", first="People in your household")
     _assert_good_stops(
         stops,
         [
