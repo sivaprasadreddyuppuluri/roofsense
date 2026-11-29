@@ -79,7 +79,11 @@ def test_homeowner_journey_reaches_the_account_manager(
     _homeowner_text_is_free_of_money_figures(page)
 
     # AC5: correcting a pre-filled value.
-    page.get_by_role("button", name="Edit roof 1, face 2 (N 35°)").click()
+    click_until(
+        page,
+        page.get_by_role("button", name="Edit roof 1, face 2 (N 35°)"),
+        shows=page.get_by_role("dialog"),
+    )
     dialog = page.get_by_role("dialog")
     dialog.get_by_role("spinbutton", name="Pitch (°)").fill("40")
     dialog.get_by_role("button", name="Save").click()
@@ -152,8 +156,11 @@ def test_homeowner_journey_reaches_the_account_manager(
     expect(page.get_by_role("heading", name=name)).to_be_visible()
     expect(page.get_by_text("Musterstraße 1").first).to_be_visible()
     expect(page.get_by_text("edited (Google: N 35°").first).to_be_visible()
-    page.get_by_role("tab", name="Energy use").click()
-    expect(page.get_by_text("3,500 kWh").first).to_be_visible()
+    click_until(
+        page,
+        page.get_by_role("tab", name="Energy use"),
+        shows=page.get_by_text("3,500 kWh").first,
+    )
     expect(page.get_by_text("35 ct/kWh")).to_be_visible()
 
 
@@ -244,8 +251,11 @@ def test_suggestions_and_enter_only_fill_the_field_the_button_looks_it_up(
         0
     )  # Enter: nothing
 
-    page.get_by_role("button", name="Find my roof").click()
-    expect(page.get_by_text("Select roofs that belong to you")).to_be_visible()
+    click_until(
+        page,
+        page.get_by_role("button", name="Find my roof"),
+        shows=page.get_by_text("Select roofs that belong to you"),
+    )
 
 
 def test_no_press_enter_hints_while_typing(page: Page) -> None:

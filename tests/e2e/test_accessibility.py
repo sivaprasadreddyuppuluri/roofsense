@@ -129,7 +129,11 @@ def _walk(page: Page, url: str, check) -> None:
     )
     check("roofs with one added")
 
-    page.get_by_role("button", name="Edit roof 1, face 1 (S 35°)").click()
+    click_until(
+        page,
+        page.get_by_role("button", name="Edit roof 1, face 1 (S 35°)"),
+        shows=page.get_by_role("dialog"),
+    )
     dialog = page.get_by_role("dialog")
     dialog.wait_for()
     check("edit face dialog")
@@ -206,7 +210,11 @@ def _walk(page: Page, url: str, check) -> None:
     page.get_by_text("Area by direction").wait_for()
     check("admin enquiry")
 
-    page.get_by_role("button", name="Delete enquiry").click()
+    click_until(
+        page,
+        page.get_by_role("button", name="Delete enquiry"),
+        shows=page.get_by_role("dialog"),
+    )
     dialog = page.get_by_role("dialog")
     dialog.wait_for()
     check("admin delete dialog")

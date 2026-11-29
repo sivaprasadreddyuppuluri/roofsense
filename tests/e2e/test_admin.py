@@ -4,7 +4,13 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
-from e2e_helpers import ADMIN_PASSWORD, STREAMLIT_IDLE, block_outside, box_of
+from e2e_helpers import (
+    ADMIN_PASSWORD,
+    STREAMLIT_IDLE,
+    block_outside,
+    box_of,
+    click_until,
+)
 from playwright.sync_api import expect, sync_playwright
 
 from roofsense.contact import make_contact
@@ -87,7 +93,11 @@ def _ids(database_url: str) -> list[int]:
 
 def test_delete_asks_first_naming_the_enquiry(admin, app_database_url: str) -> None:
     page, enquiry_id, name = admin
-    page.get_by_role("button", name="Delete enquiry").click()
+    click_until(
+        page,
+        page.get_by_role("button", name="Delete enquiry"),
+        shows=page.get_by_role("dialog"),
+    )
     dialog = page.get_by_role("dialog")
     expect(dialog).to_contain_text(f"Delete the enquiry from {name}")
     expect(dialog).to_contain_text("Löschweg 9")
@@ -100,7 +110,11 @@ def test_delete_asks_first_naming_the_enquiry(admin, app_database_url: str) -> N
 
 def test_confirmed_delete_removes_the_enquiry(admin, app_database_url: str) -> None:
     page, enquiry_id, name = admin
-    page.get_by_role("button", name="Delete enquiry").click()
+    click_until(
+        page,
+        page.get_by_role("button", name="Delete enquiry"),
+        shows=page.get_by_role("dialog"),
+    )
     page.get_by_role("dialog").get_by_role("button", name="Delete", exact=True).click()
     page.wait_for_function(STREAMLIT_IDLE)
 
@@ -136,7 +150,11 @@ def test_after_a_delete_no_other_enquiry_is_selected_by_itself(
         page.mouse.click(box["x"] + 16, box["y"] + 35 * 2.5)
         page.get_by_role("heading", name=f"{group} 2").wait_for()
 
-        page.get_by_role("button", name="Delete enquiry").click()
+        click_until(
+            page,
+            page.get_by_role("button", name="Delete enquiry"),
+            shows=page.get_by_role("dialog"),
+        )
         page.get_by_role("dialog").get_by_role(
             "button", name="Delete", exact=True
         ).click()
@@ -191,8 +209,11 @@ def test_homeowners_see_no_link_to_the_admin_area(app_url: str) -> None:
 
         page.goto(f"{app_url}/?view=manager")  # the admin area is still there
         expect(page.get_by_role("textbox", name="Password")).to_be_visible()
-        page.get_by_role("button", name="Homeowner form").click()
-        expect(page.get_by_role("button", name="Find my roof")).to_be_visible()
+        click_until(
+            page,
+            page.get_by_role("button", name="Homeowner form"),
+            shows=page.get_by_role("button", name="Find my roof"),
+        )
         browser.close()
 
 
