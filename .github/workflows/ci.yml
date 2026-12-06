@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0  # no moving v10 tag exists; Dependabot updates this
+      - uses: astral-sh/setup-uv@v10.4.2  # no moving v10 tag exists; Dependabot updates this
       - run: make setup
       - run: make lint
       - run: make test
